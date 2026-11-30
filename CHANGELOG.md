@@ -1,0 +1,24 @@
+# Changelog
+
+## 1.2.0
+
+- **Type times naturally.** "Call mom tomorrow 6pm" sets a reminder for tomorrow at 6 PM. A preview shows what Slate understood; click × to keep it as plain text.
+- **Add a task from anywhere** with Ctrl+Shift+Space.
+- **Snooze or finish from the reminder.** Reminder notifications now have *Snooze 10 min* and *Done* buttons, and stay on screen until you act on them. Clicking one opens Slate at that task.
+- **See what Claude changed.** When Claude edits your list, Slate shows what happened ("Claude added 'Renew passport'") with an Undo button and highlights the tasks.
+- **Claude extension updates.** Settings shows whether the Claude extension is connected and offers an update when a newer one ships with Slate.
+- **Safer task file.** Slate keeps a daily backup. If the task file is ever damaged, it's set aside (never overwritten) and your list is restored from the backup.
+- Remembers the window's size and position.
+- Crossed-off tasks are cleared automatically after 30 days.
+
+## 1.1.1
+
+- Releases are built and published automatically by GitHub Actions.
+
+## 1.1.0
+
+- Automatic updates from GitHub Releases, with a Restart pill when an update is ready.
+
+## 1.0.0
+
+- First release.
