@@ -6,6 +6,7 @@ async function call(channel, ...args) {
   if (!res.ok) throw new Error(res.error);
   return res.data;
 }
+const on = (channel) => (cb) => ipcRenderer.on(channel, (_e, payload) => cb(payload));
 
 contextBridge.exposeInMainWorld('slate', {
   list: () => call('tasks:list'),
@@ -14,16 +15,24 @@ contextBridge.exposeInMainWorld('slate', {
   remove: (id) => call('tasks:remove', id),
   restore: (task) => call('tasks:restore', task),
   clearCompleted: () => call('tasks:clearCompleted'),
+  parse: (text) => call('tasks:parse', text),
+  undoExternal: (token) => call('tasks:undoExternal', token),
   getSettings: () => call('settings:get'),
   setOpenAtLogin: (on) => call('settings:setOpenAtLogin', on),
   installClaude: () => call('claude:install'),
   revealClaude: () => call('claude:reveal'),
-  onChange: (cb) => ipcRenderer.on('tasks:changed', (_e, tasks) => cb(tasks)),
   version: () => call('app:version'),
   getUpdate: () => call('update:get'),
   checkUpdate: () => call('update:check'),
   installUpdate: () => call('update:install'),
   openDownload: () => call('update:download'),
-  onUpdate: (cb) => ipcRenderer.on('update:state', (_e, s) => cb(s)),
+  closeQuickAdd: () => call('quickadd:close'),
+  openMain: () => call('quickadd:openMain'),
+  onChange: on('tasks:changed'),
+  onExternal: on('tasks:external'),
+  onNotice: on('notice'),
+  onFocusTask: on('task:focus'),
+  onUpdate: on('update:state'),
+  onQuickAddOpen: on('quickadd:open'),
   platform: process.platform,
 });
