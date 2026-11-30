@@ -57,6 +57,7 @@ npm install
 npm start                 # run the app
 npm run pack:extension    # build dist-mcp/ (server for the app) and dist-extension/Slate.mcpb
 npm test                  # packs the extension, then runs all tests
+npm run test:ui           # clicks through the real window (needs a display)
 npm run dist              # build the Windows installer (run on Windows)
 ```
 
@@ -76,7 +77,7 @@ shared/store.js        The tasks.json store, used by the app and the tool server
 shared/parse.js        Reads "call mom tomorrow 6pm !1" into a title, priority and reminder
 mcp/server.js          The MCP tool server Claude uses (zero dependencies)
 extension/             The Claude Desktop extension: manifest + loader that runs the app's server
-scripts/               Extension packing and the pre-release check of the built app
+scripts/               Extension packing, the UI test, and the pre-release check of the built app
 test/                  Tests run in CI before every release
 ```
 
