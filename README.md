@@ -8,7 +8,7 @@ A calm, dark, minimal to-do list for Windows that Claude can read and update.
 - **Priorities.** High, medium, low, shown as a colored ring. The list sorts itself.
 - **Reminders.** Windows notifications with Snooze and Done buttons. Slate lives in the tray, so reminders fire even when the window is closed.
 - **Cross things off.** Click the circle. Undo if you slip.
-- **Talk to Claude.** One click connects Slate to Claude Desktop, so Claude can see your list, add tasks, set reminders and check things off. Slate shows what Claude changed, with Undo.
+- **Talk to Claude.** A one-time drag-and-drop connects Slate to Claude Desktop, so Claude can see your list, add tasks, set reminders and check things off. Slate shows what Claude changed, with Undo.
 
 Everything is stored locally in `%APPDATA%\Slate\tasks.json`, with a daily backup alongside it. No account and no cloud.
 
@@ -27,16 +27,18 @@ The installed app checks GitHub Releases on launch and every few hours, download
 
 ## Connect to Claude
 
-1. Open Slate, click **⋯** in the top right, then **Connect to Claude**.
-2. Quit Claude Desktop completely (right-click its tray icon → **Quit**) and open it again.
-3. In Claude, try:
+1. Open Slate, click **⋯** in the top right, then **Connect to Claude**. File Explorer opens with `Slate.mcpb` selected.
+2. In Claude Desktop, open **Settings → Desktop app → Extensions** and drag `Slate.mcpb` onto that page, then click **Install**.
+3. Slate shows **Connected** as soon as Claude starts the extension. In Claude, try:
    - "What's on my to-do list?"
    - "Add 'renew passport' as high priority and remind me Friday at 10am"
    - "I finished the groceries and the dentist call, cross them off"
 
-Slate adds itself to Claude Desktop's `claude_desktop_config.json` (other settings are left as they are, and the original is saved next to it as `claude_desktop_config.json.before-slate`). Claude then runs Slate's tool server through `Slate.exe` itself, so there's nothing else to install, and the Claude connection updates whenever Slate does. Changes Claude makes show up in Slate live, with Undo.
+You only do this once. `Slate.mcpb` is a [desktop extension](https://claude.com/docs/connectors/building/mcpb), Claude's supported way to add a local tool server. It's a small loader: it finds your installed Slate (through `%APPDATA%\Slate\install.json`) and runs the tool server that ships inside it, so Claude always uses the server from your current version of Slate and the extension never needs reinstalling. If Slate can't be found, it uses a copy bundled with the extension.
 
-Claude tools: `list_tasks`, `add_task`, `update_task`, `complete_tasks`, `delete_tasks`, `clear_completed`.
+Claude tools: `list_tasks`, `add_task`, `update_task`, `complete_tasks`, `delete_tasks`, `clear_completed`. Changes Claude makes show up in Slate live, with Undo.
+
+Slate's tools work in Claude Desktop chat. Claude on the web and on your phone can't reach local tools; that would need the list to live online.
 
 ## Keyboard
 
@@ -53,7 +55,7 @@ Claude tools: `list_tasks`, `add_task`, `update_task`, `complete_tasks`, `delete
 ```bash
 npm install
 npm start                 # run the app
-npm run pack:extension    # stage the Claude server (dist-mcp/) and build dist-extension/Slate.mcpb
+npm run pack:extension    # build dist-mcp/ (server for the app) and dist-extension/Slate.mcpb
 npm test                  # store + Claude extension tests
 npm run dist              # build the Windows installer (run on Windows)
 ```
@@ -71,7 +73,8 @@ src/main.js          Electron main process: window, tray, reminders, file watchi
 src/preload.js       Safe bridge to the UI
 src/renderer/        The one-page UI (vanilla HTML/CSS/JS)
 shared/store.js      The tasks.json store, shared by the app and the extension
-extension/           Claude tool server (MCP, zero dependencies); also packable as a .mcpb
+extension/server/    Claude tool server (MCP, zero dependencies), shipped in resources/mcp
+extension/loader/    Desktop extension entry point that runs the installed app's server
 test/                Tests run in CI before every release
 scripts/check-build.js  Checks the built app (and its Claude server) before publishing
 ```

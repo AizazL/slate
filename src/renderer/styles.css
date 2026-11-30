@@ -306,6 +306,13 @@ kbd { font: 500 11px 'Inter', sans-serif; background: var(--surface-3); color: v
 .btn-ghost:hover { background: #2c2c31; }
 .btn-ghost:disabled { opacity: .5; cursor: default; }
 
+/* ---------- Claude steps ---------- */
+.steps { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 7px; color: #cfcfcc; font-size: 13px; }
+.steps b { color: var(--text); font-weight: 600; }
+.waiting { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; color: var(--muted); font-size: 12.5px; }
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--low); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1); } }
+
 /* ---------- Toast ---------- */
 .toast {
   position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
