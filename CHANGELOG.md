@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+
+- **Connecting to Claude is one click.** *Connect to Claude* now adds Slate to Claude Desktop directly, so there's no extension file to open (on some PCs Windows didn't know to open it with Claude). Restart Claude Desktop once afterwards.
+- The Claude connection now runs from Slate itself and updates with every Slate update. No more separate extension updates.
+- Every release is now checked as a built app before it's published, including starting the Claude connection the way Claude Desktop does.
+
 ## 1.2.0
 
 - **Type times naturally.** "Call mom tomorrow 6pm" sets a reminder for tomorrow at 6 PM. A preview shows what Slate understood; click × to keep it as plain text.
