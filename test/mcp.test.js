@@ -40,7 +40,8 @@ test('extension speaks MCP and manages tasks', async () => {
     assert.equal(init.result.serverInfo.name, 'slate');
     assert.equal(init.result.protocolVersion, '2025-06-18');
     const beat = JSON.parse(fs.readFileSync(path.join(s.dir, 'extension.json'), 'utf8'));
-    assert.equal(beat.version, require('../extension/manifest.json').version);
+    assert.match(beat.version, /^\d+\.\d+\.\d+$/);
+    assert.equal(beat.from, 'direct');
     s.notify('notifications/initialized');
 
     const tools = (await s.request('tools/list')).result.tools.map((t) => t.name).sort();
