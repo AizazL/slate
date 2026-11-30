@@ -3,12 +3,14 @@
 A calm, dark, minimal to-do list for Windows that Claude can read and update.
 
 - **One page.** A list, a box to add things, and that's it.
+- **Type naturally.** "Call mom tomorrow 6pm" sets the reminder for you. Add `!1`, `!2` or `!3` for priority.
+- **Add from anywhere** with Ctrl+Shift+Space.
 - **Priorities.** High, medium, low, shown as a colored ring. The list sorts itself.
-- **Reminders.** Native Windows notifications. Slate lives in the tray, so reminders fire even when the window is closed.
+- **Reminders.** Windows notifications with Snooze and Done buttons. Slate lives in the tray, so reminders fire even when the window is closed.
 - **Cross things off.** Click the circle. Undo if you slip.
-- **Talk to Claude.** A one-click Claude Desktop extension lets Claude see your list, add tasks, set reminders and check things off.
+- **Talk to Claude.** A one-click Claude Desktop extension lets Claude see your list, add tasks, set reminders and check things off. Slate shows what Claude changed, with Undo.
 
-Everything is stored locally in `%APPDATA%\Slate\tasks.json`. No account and no cloud.
+Everything is stored locally in `%APPDATA%\Slate\tasks.json`, with a daily backup alongside it. No account and no cloud.
 
 ## Install
 
@@ -40,6 +42,7 @@ Claude tools: `list_tasks`, `add_task`, `update_task`, `complete_tasks`, `delete
 
 | Keys | Action |
 | --- | --- |
+| `Ctrl` + `Shift` + `Space` | Add a task from anywhere |
 | `Ctrl` + `N` | New task |
 | `Enter` | Add task / save edit |
 | `!1` `!2` `!3` in a title | Set high / medium / low priority |
@@ -51,15 +54,15 @@ Claude tools: `list_tasks`, `add_task`, `update_task`, `complete_tasks`, `delete
 npm install
 npm start                 # run the app
 npm run pack:extension    # build dist-extension/Slate.mcpb
+npm test                  # store + Claude extension tests
 npm run dist              # build the Windows installer (run on Windows)
 ```
 
 ### Releasing
 
-1. Bump `version` in `package.json` (and `package-lock.json`).
-2. Commit, then push a matching tag: `git tag v1.2.0 && git push origin main v1.2.0`.
+Bump `version` in `package.json`, add a `## <version>` section to `CHANGELOG.md`, and push to `main`. That's it.
 
-GitHub Actions builds Slate on Windows and publishes a Release with the installer, `latest.yml`, the blockmap and the zip. Installed copies update themselves from it. The workflow refuses to publish if the tag doesn't match `package.json`.
+Every push runs the tests and builds the app on Windows (GitHub Actions). When `main` has a version that hasn't been released yet, the workflow also publishes GitHub Release `v<version>` with the installer, `latest.yml`, the blockmap, the zip and auto-generated notes. Every installed copy of Slate picks it up and updates itself. If the tests fail, nothing ships.
 
 Project layout:
 
@@ -69,6 +72,7 @@ src/preload.js       Safe bridge to the UI
 src/renderer/        The one-page UI (vanilla HTML/CSS/JS)
 shared/store.js      The tasks.json store, shared by the app and the extension
 extension/           Claude Desktop extension (MCP server, zero dependencies)
+test/                Tests run in CI before every release
 ```
 
 ## License

@@ -1,15 +1,25 @@
-# Pushing a tag like v1.2.0 builds Slate on Windows and publishes a GitHub Release
-# with the installer, latest.yml and blockmap, so installed copies update themselves.
-# Running it manually (Actions tab → Run workflow) just builds, without publishing.
-name: Release
+# CI + releases for Slate.
+#
+# - Every push and pull request: install, run tests, build the Windows app.
+# - Push to main with a version in package.json that hasn't been released yet:
+#   also publish GitHub Release v<version> (installer, latest.yml, blockmap, zip).
+#   Every installed copy of Slate picks it up and updates itself.
+#
+# To ship: bump "version" in package.json and push to main. Nothing else.
+name: CI / Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: slate-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -22,31 +32,57 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Check tag matches package.json
-        if: startsWith(github.ref, 'refs/tags/')
+      - run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Decide whether to release
+        id: release
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          v=$(node -p "require('./package.json').version")
-          if [ "v$v" != "${GITHUB_REF_NAME}" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version $v"; exit 1
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ] \
+             && ! gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "Releasing v$version"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "Not releasing (v$version already released, or not a push to main)"
           fi
 
-      - run: npm ci
       - run: npm run pack:extension
 
-      - name: Build and publish
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Build and publish v${{ steps.release.outputs.version }}
+        if: steps.release.outputs.publish == 'true'
         run: npx electron-builder --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build only
-        if: "!startsWith(github.ref, 'refs/tags/')"
+        if: steps.release.outputs.publish != 'true'
         run: npx electron-builder --win --publish never
+
+      - name: Write release notes
+        if: steps.release.outputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${{ steps.release.outputs.version }}"
+          tag="v$version"
+          # Prefer the "## <version>" section of CHANGELOG.md; fall back to GitHub's generated notes.
+          notes=$(awk -v v="## $version" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed -e '/./,$!d')
+          generated=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$tag" --jq .body)
+          if [ -n "$notes" ]; then notes="$notes"$'\n\n'"$generated"; else notes="$generated"; fi
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Slate ${{ steps.release.outputs.version }}" --notes "$notes"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Slate-windows
+          name: Slate-windows-${{ steps.release.outputs.version }}
           path: |
             dist/*.exe
             dist/*.blockmap
