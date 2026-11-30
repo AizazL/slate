@@ -19,5 +19,11 @@ contextBridge.exposeInMainWorld('slate', {
   installClaude: () => call('claude:install'),
   revealClaude: () => call('claude:reveal'),
   onChange: (cb) => ipcRenderer.on('tasks:changed', (_e, tasks) => cb(tasks)),
+  version: () => call('app:version'),
+  getUpdate: () => call('update:get'),
+  checkUpdate: () => call('update:check'),
+  installUpdate: () => call('update:install'),
+  openDownload: () => call('update:download'),
+  onUpdate: (cb) => ipcRenderer.on('update:state', (_e, s) => cb(s)),
   platform: process.platform,
 });

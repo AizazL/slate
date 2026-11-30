@@ -399,6 +399,36 @@ function wire() {
   setInterval(render, 30000); // keep relative times fresh
 }
 
+// ---------- Updates ----------
+let updateState = { status: 'idle' };
+function renderUpdate(s) {
+  updateState = s || updateState;
+  const { status, version, message } = updateState;
+  const pill = $('#updatePill');
+  pill.hidden = !(status === 'ready' || status === 'available');
+  $('#updatePillText').textContent = status === 'ready' ? `v${version} ready` : `v${version} available`;
+  pill.querySelector('.update-cta').textContent = status === 'ready' ? 'Restart' : 'Get it';
+
+  const text = {
+    idle: 'Updates install automatically.',
+    checking: 'Checking…',
+    current: 'You’re up to date.',
+    downloading: `Downloading v${version || ''}${message ? ` · ${message}` : ''}`,
+    ready: `v${version} is ready. Restart to finish.`,
+    available: `v${version} is out. Download the installer to get automatic updates.`,
+    error: message ? `Couldn’t check: ${message}` : 'Couldn’t check for updates.',
+  }[status] || '';
+  $('#updateStatus').textContent = text;
+  const btn = $('#updateBtn');
+  btn.textContent = status === 'ready' ? 'Restart now' : status === 'available' ? 'Download' : 'Check for updates';
+  btn.disabled = status === 'checking' || status === 'downloading';
+}
+async function onUpdateAction() {
+  if (updateState.status === 'ready') return slate.installUpdate();
+  if (updateState.status === 'available') return slate.openDownload();
+  renderUpdate(await slate.checkUpdate());
+}
+
 async function openSheet() {
   const s = await slate.getSettings().catch(() => ({}));
   $('#loginToggle').checked = !!s.openAtLogin;
@@ -413,3 +443,8 @@ function closeSheet() {
 wire();
 renderComposer();
 refresh();
+$('#updatePill').addEventListener('click', onUpdateAction);
+$('#updateBtn').addEventListener('click', onUpdateAction);
+slate.onUpdate(renderUpdate);
+slate.getUpdate().then(renderUpdate).catch(() => {});
+slate.version().then((v) => ($('#appVersion').textContent = v)).catch(() => {});

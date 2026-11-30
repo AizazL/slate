@@ -14,10 +14,14 @@ Everything is stored locally in `%APPDATA%\Slate\tasks.json`. No account and no 
 
 Download the latest build from [Releases](../../releases):
 
-- `Slate-Setup-x.y.z.exe`: one-click installer (recommended)
-- `Slate-x.y.z-win.zip`: unzip anywhere and run `Slate.exe`
+- `Slate-Setup-x.y.z.exe`: one-click installer (recommended, updates itself)
+- `Slate-x.y.z-win.zip`: unzip anywhere and run `Slate.exe` (no automatic updates)
 
 Windows SmartScreen may warn the first time, because the app isn't code-signed. Click **More info → Run anyway**.
+
+## Updates
+
+The installed app checks GitHub Releases on launch and every few hours, downloads new versions in the background, and shows a small **Restart** pill when one is ready. If you ignore it, the update installs the next time you quit. Your tasks live in `%APPDATA%\Slate` and are never touched by updates. You can also check manually in **⋯ → Check for updates**.
 
 ## Connect to Claude
 
@@ -50,7 +54,12 @@ npm run pack:extension    # build dist-extension/Slate.mcpb
 npm run dist              # build the Windows installer (run on Windows)
 ```
 
-Pushing a tag like `v1.0.1` makes GitHub Actions build the installer and the zip and attach them to a Release.
+### Releasing
+
+1. Bump `version` in `package.json`.
+2. Double-click `release.bat`. It builds, commits, tags, pushes, and publishes a GitHub Release with the installer, `latest.yml` and the zip.
+
+Installed copies update themselves from that release. The GitHub Actions workflow is a manual backup build.
 
 Project layout:
 

@@ -1,6 +1,6 @@
 {
   "name": "slate",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A calm, dark, minimal to-do list for Windows that Claude can read and update.",
   "main": "src/main.js",
   "scripts": {
@@ -60,6 +60,18 @@
       "createDesktopShortcut": true,
       "shortcutName": "Slate",
       "artifactName": "Slate-Setup-${version}.exe"
-    }
-  }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "AizazL",
+        "repo": "slate",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "repository": "https://github.com/AizazL/slate"
 }
