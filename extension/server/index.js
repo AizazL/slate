@@ -6,7 +6,21 @@
 let store;
 try { store = require('./store'); } catch (_) { store = require('../../shared/store'); }
 
-const SERVER_INFO = { name: 'slate', version: '1.0.0' };
+const SERVER_INFO = { name: 'slate', version: '1.1.0' }; // keep in sync with extension/manifest.json
+
+// Tell the Slate app which extension version Claude is running, so it can offer updates.
+function heartbeat(client) {
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    fs.mkdirSync(store.dataDir(), { recursive: true });
+    fs.writeFileSync(path.join(store.dataDir(), 'extension.json'), JSON.stringify({
+      version: SERVER_INFO.version,
+      client: client || null,
+      lastSeen: new Date().toISOString(),
+    }, null, 2));
+  } catch (_) {}
+}
 const PRIORITY_ENUM = ['high', 'medium', 'low', 'none'];
 
 function localNow() {
@@ -161,6 +175,7 @@ function handle(msg) {
     let result;
     switch (method) {
       case 'initialize':
+        heartbeat(params && params.clientInfo && params.clientInfo.name);
         result = {
           protocolVersion: (params && params.protocolVersion) || '2025-06-18',
           capabilities: { tools: { listChanged: false } },

@@ -16,6 +16,12 @@ fs.copyFileSync(path.join(root, 'assets', 'icon.png'), path.join(stage, 'icon.pn
 fs.copyFileSync(path.join(root, 'extension', 'server', 'index.js'), path.join(stage, 'server', 'index.js'));
 fs.copyFileSync(path.join(root, 'shared', 'store.js'), path.join(stage, 'server', 'store.js'));
 
+const manifestVersion = require(path.join(root, 'extension', 'manifest.json')).version;
+const serverSrc = fs.readFileSync(path.join(root, 'extension', 'server', 'index.js'), 'utf8');
+if (!serverSrc.includes(`version: '${manifestVersion}'`)) {
+  throw new Error(`extension/server/index.js SERVER_INFO.version must match manifest version ${manifestVersion}`);
+}
+
 const bin = path.join(root, 'node_modules', '@anthropic-ai', 'mcpb', 'dist', 'cli', 'cli.js');
 const run = (...args) => execFileSync(process.execPath, [bin, ...args], { stdio: 'inherit', cwd: root });
 run('validate', path.join(stage, 'manifest.json'));
