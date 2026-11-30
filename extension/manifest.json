@@ -2,30 +2,58 @@
   "manifest_version": "0.3",
   "name": "slate",
   "display_name": "Slate",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Let Claude see and update your Slate to-do list.",
   "long_description": "Connects Claude to the Slate desktop to-do app. Claude can list your tasks, add new ones with priorities and reminders, cross things off, and tidy up. Everything stays in a file on your computer.",
-  "author": { "name": "Slate" },
+  "author": {
+    "name": "Slate"
+  },
   "icon": "icon.png",
   "server": {
     "type": "node",
     "entry_point": "server/index.js",
     "mcp_config": {
       "command": "node",
-      "args": ["${__dirname}/server/index.js"]
+      "args": [
+        "${__dirname}/server/index.js"
+      ]
     }
   },
   "tools": [
-    { "name": "list_tasks", "description": "Show your to-do list" },
-    { "name": "add_task", "description": "Add tasks with priority and reminders" },
-    { "name": "update_task", "description": "Edit a task" },
-    { "name": "complete_tasks", "description": "Cross tasks off" },
-    { "name": "delete_tasks", "description": "Delete tasks" },
-    { "name": "clear_completed", "description": "Remove crossed-off tasks" }
+    {
+      "name": "list_tasks",
+      "description": "Show your to-do list"
+    },
+    {
+      "name": "add_task",
+      "description": "Add tasks with priority and reminders"
+    },
+    {
+      "name": "update_task",
+      "description": "Edit a task"
+    },
+    {
+      "name": "complete_tasks",
+      "description": "Cross tasks off"
+    },
+    {
+      "name": "delete_tasks",
+      "description": "Delete tasks"
+    },
+    {
+      "name": "clear_completed",
+      "description": "Remove crossed-off tasks"
+    }
   ],
   "compatibility": {
-    "platforms": ["win32", "darwin", "linux"],
-    "runtimes": { "node": ">=18.0.0" }
+    "platforms": [
+      "win32",
+      "darwin",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
   },
   "license": "MIT"
 }

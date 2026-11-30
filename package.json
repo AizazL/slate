@@ -1,13 +1,13 @@
 {
   "name": "slate",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "A calm, dark, minimal to-do list for Windows that Claude can read and update.",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
     "pack:extension": "node scripts/pack-extension.js",
     "dist": "npm run pack:extension && electron-builder --win --publish never",
-    "test": "node --test test/store.test.js test/mcp.test.js"
+    "test": "node --test test/store.test.js test/safety.test.js test/parse.test.js test/mcp.test.js"
   },
   "author": "Slate",
   "license": "MIT",
@@ -27,7 +27,8 @@
       "src/**/*",
       "shared/**/*",
       "assets/**/*",
-      "package.json"
+      "package.json",
+      "extension/manifest.json"
     ],
     "extraResources": [
       {
@@ -69,9 +70,18 @@
         "repo": "slate",
         "releaseType": "release"
       }
+    ],
+    "protocols": [
+      {
+        "name": "Slate",
+        "schemes": [
+          "slate"
+        ]
+      }
     ]
   },
   "dependencies": {
+    "chrono-node": "^2.10.3",
     "electron-updater": "^6.8.11"
   },
   "repository": "https://github.com/AizazL/slate"

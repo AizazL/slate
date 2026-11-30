@@ -72,8 +72,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tag="v${{ steps.release.outputs.version }}"
-          notes=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$tag" --jq .body)
+          version="${{ steps.release.outputs.version }}"
+          tag="v$version"
+          # Prefer the "## <version>" section of CHANGELOG.md; fall back to GitHub's generated notes.
+          notes=$(awk -v v="## $version" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed -e '/./,$!d')
+          generated=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$tag" --jq .body)
+          if [ -n "$notes" ]; then notes="$notes"$'\n\n'"$generated"; else notes="$generated"; fi
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Slate ${{ steps.release.outputs.version }}" --notes "$notes"
 
       - uses: actions/upload-artifact@v4

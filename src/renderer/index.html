@@ -36,6 +36,9 @@
           <svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>
           <span class="pill-text">Remind me</span>
         </button>
+        <button type="button" class="parsed-x" id="parsedDismiss" hidden aria-label="Don't set this reminder" title="Keep it as text">
+          <svg viewBox="0 0 24 24" width="12" height="12"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
         <span class="hint">Enter to add</span>
       </div>
     </form>
@@ -83,7 +86,7 @@
 
     <div class="card">
       <div class="card-title">Connect to Claude</div>
-      <p class="card-sub">Installs the Slate extension in Claude Desktop so you can say things like “what’s on my list?” or “remind me to call mom tomorrow at 6”.</p>
+      <p class="card-sub" id="claudeSub">Installs the Slate extension in Claude Desktop so you can say things like “what’s on my list?” or “remind me to call mom tomorrow at 6”.</p>
       <button class="btn-primary" id="installClaude">Install in Claude</button>
       <button class="text-btn small" id="revealClaude">Show extension file</button>
     </div>
@@ -105,7 +108,9 @@
     </div>
 
     <div class="shortcuts">
+      <div id="shortcutRow"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd> Add a task from anywhere</div>
       <div><kbd>Ctrl</kbd><kbd>N</kbd> New task</div>
+      <div>Type times naturally: “call mom tomorrow 6pm”</div>
       <div><kbd>!1</kbd> <kbd>!2</kbd> <kbd>!3</kbd> High / medium / low, typed in a task</div>
       <div><kbd>Esc</kbd> Close</div>
     </div>

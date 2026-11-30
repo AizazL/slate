@@ -75,6 +75,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   transition: background .15s, color .15s;
 }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); }
+.icon-btn { position: relative; }
+.icon-btn.has-badge::after { content: ''; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #5fd49a; box-shadow: 0 0 0 2px var(--bg); }
 
 /* ---------- Composer ---------- */
 .composer {
@@ -113,6 +115,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--none); flex: none; }
 .dot.high { background: var(--high); } .dot.medium { background: var(--medium); } .dot.low { background: var(--low); }
 
+.pill.parsed { color: var(--text); background: rgba(124,156,255,.14); }
+.pill.parsed:hover { background: rgba(124,156,255,.22); }
+.parsed-x { width: 22px; height: 22px; margin-left: -4px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.parsed-x:hover { background: var(--surface-3); color: var(--text); }
+
 /* ---------- List ---------- */
 .list { list-style: none; margin: 0; padding: 0; }
 
@@ -124,6 +131,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .item.leaving { grid-template-rows: 0fr; opacity: 0; }
 .item.entering { animation: enter .35s var(--ease); }
 @keyframes enter { from { opacity: 0; transform: translateY(-6px); } }
+.item.flash .row { animation: flash 1.6s var(--ease); }
+@keyframes flash { 0%, 30% { background: rgba(124,156,255,.13); } 100% { background: transparent; } }
 
 .row {
   display: flex; align-items: flex-start; gap: 14px;
@@ -266,6 +275,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 }
 .btn-primary:hover { opacity: .92; }
 .btn-primary:active { transform: scale(.985); }
+.btn-primary.btn-secondary { background: var(--surface-3); color: var(--text); }
 .row-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--surface-2); border-radius: 14px; padding: 14px 16px; cursor: pointer; }
 .switch { appearance: none; width: 40px; height: 24px; border-radius: 999px; background: var(--surface-3); position: relative; flex: none; cursor: pointer; transition: background .2s; margin: 0; }
 .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform .2s var(--ease), background .2s; }
@@ -300,14 +310,15 @@ kbd { font: 500 11px 'Inter', sans-serif; background: var(--surface-3); color: v
 .toast {
   position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
   background: var(--text); color: var(--bg);
-  border-radius: 999px; padding: 0 6px 0 16px; height: 40px;
+  border-radius: 20px; padding: 5px 5px 5px 16px; min-height: 40px;
+  width: max-content; max-width: calc(100vw - 32px);
   display: flex; align-items: center; gap: 12px;
-  font-weight: 500; font-size: 13.5px; white-space: nowrap;
+  font-weight: 500; font-size: 13.5px; line-height: 1.35;
   box-shadow: 0 12px 40px rgba(0,0,0,.5);
   animation: toast .25s var(--ease); z-index: 50;
 }
 @keyframes toast { from { opacity: 0; transform: translate(-50%, 8px); } }
-.toast button { height: 30px; padding: 0 12px; border-radius: 999px; font-weight: 600; background: rgba(0,0,0,.08); }
+.toast button { flex: none; height: 30px; padding: 0 12px; border-radius: 999px; font-weight: 600; background: rgba(0,0,0,.08); }
 .toast button:hover { background: rgba(0,0,0,.14); }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

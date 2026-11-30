@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'" />
+  <title>Slate · Quick add</title>
+  <link rel="stylesheet" href="quickadd.css" />
+</head>
+<body>
+  <form class="qa" id="qa" autocomplete="off">
+    <div class="qa-row">
+      <span class="qa-ring" id="ring"></span>
+      <input id="title" type="text" placeholder="Add a task to Slate" maxlength="300" spellcheck="false" />
+      <span class="qa-done" id="doneMark" hidden>Added</span>
+    </div>
+    <div class="qa-meta">
+      <span class="qa-chip" id="whenChip" hidden>
+        <svg viewBox="0 0 24 24" width="12" height="12"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>
+        <span id="whenText"></span>
+        <button type="button" id="whenX" aria-label="Keep as text">×</button>
+      </span>
+      <span class="qa-chip" id="priChip" hidden><span class="dot" id="priDot"></span><span id="priText"></span></span>
+      <span class="qa-hint">Try “call mom tomorrow 6pm !1”</span>
+      <span class="qa-keys"><kbd>Enter</kbd> add <kbd>Esc</kbd> close</span>
+    </div>
+  </form>
+  <script src="quickadd.js"></script>
+</body>
+</html>

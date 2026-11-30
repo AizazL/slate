@@ -30,7 +30,7 @@ function startServer() {
     const res = await request('tools/call', { name, arguments: args });
     return { isError: !!res.result.isError, text: res.result.content[0].text };
   };
-  return { proc, request, notify, call };
+  return { proc, request, notify, call, dir };
 }
 
 test('extension speaks MCP and manages tasks', async () => {
@@ -39,6 +39,8 @@ test('extension speaks MCP and manages tasks', async () => {
     const init = await s.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     assert.equal(init.result.serverInfo.name, 'slate');
     assert.equal(init.result.protocolVersion, '2025-06-18');
+    const beat = JSON.parse(fs.readFileSync(path.join(s.dir, 'extension.json'), 'utf8'));
+    assert.equal(beat.version, require('../extension/manifest.json').version);
     s.notify('notifications/initialized');
 
     const tools = (await s.request('tools/list')).result.tools.map((t) => t.name).sort();

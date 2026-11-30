@@ -152,15 +152,38 @@ function editorHTML(t) {
   </div>`;
 }
 
+function activeParse() {
+  const p = state.composer.parsed;
+  return p && p.remindAt && !state.composer.remindAt && state.composer.dismissedPhrase !== p.phrase ? p : null;
+}
+
 function renderComposer() {
-  const { priority, remindAt } = state.composer;
+  const { remindAt } = state.composer;
+  const typed = parseQuick($('#newTitle').value).priority; // "!1" etc.
+  const priority = typed || state.composer.priority;
   const pBtn = $('#newPriority');
   pBtn.querySelector('.dot').className = `dot ${priority}`;
   pBtn.querySelector('.pill-text').textContent = priority === 'none' ? 'Priority' : PRI.find((p) => p.key === priority).label;
   pBtn.classList.toggle('set', priority !== 'none');
   const rBtn = $('#newRemind');
-  rBtn.querySelector('.pill-text').textContent = remindAt ? shortWhen(new Date(remindAt)) : 'Remind me';
-  rBtn.classList.toggle('set', !!remindAt);
+  const parsed = activeParse();
+  const when = remindAt || (parsed && parsed.remindAt);
+  rBtn.querySelector('.pill-text').textContent = when ? shortWhen(new Date(when)) : 'Remind me';
+  rBtn.classList.toggle('set', !!when);
+  rBtn.classList.toggle('parsed', !!parsed);
+  $('#parsedDismiss').hidden = !parsed;
+  if (parsed) $('#composer').classList.add('open');
+}
+
+// Reads "call mom tomorrow 6pm" as a reminder while typing (debounced).
+let parseTimer = null;
+function scheduleParse() {
+  clearTimeout(parseTimer);
+  parseTimer = setTimeout(async () => {
+    const { title } = parseQuick($('#newTitle').value);
+    state.composer.parsed = title ? await slate.parse(title).catch(() => null) : null;
+    renderComposer();
+  }, 120);
 }
 
 // ---------- Popovers ----------
@@ -219,7 +242,7 @@ function openRemind(anchor, currentIso, onPick, onClose) {
 
 // ---------- Toast ----------
 let toastTimer = null;
-function showToast(text, undo) {
+function showToast(text, undo, ms = 5000) {
   const t = $('#toast');
   $('#toastText').textContent = text;
   $('#toastUndo').hidden = !undo;
@@ -227,7 +250,23 @@ function showToast(text, undo) {
   t.hidden = false;
   t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), 5000);
+  toastTimer = setTimeout(() => (t.hidden = true), ms);
+}
+
+// Changes made by Claude (or anything outside this window).
+function onExternal({ message, token, highlight }) {
+  setTimeout(() => flash(highlight || []), 50);
+  showToast(message, () => slate.undoExternal(token), 8000);
+}
+
+// From a reminder notification: show that task.
+function focusTask(id) {
+  const task = state.tasks.find((t) => t.id === id);
+  if (!task) return;
+  closeSheet();
+  if (task.done) { state.doneOpen = true; render(); }
+  const li = document.querySelector(`.item[data-id="${id}"]`);
+  if (li) { li.scrollIntoView({ block: 'center', behavior: 'smooth' }); flash([id]); }
 }
 
 // ---------- Actions ----------
@@ -240,12 +279,32 @@ function parseQuick(text) {
 
 async function addFromComposer() {
   const input = $('#newTitle');
-  const { title, priority } = parseQuick(input.value);
+  let { title, priority } = parseQuick(input.value);
   if (!title) return;
-  await act(() => slate.add({ title, priority: priority || state.composer.priority, remindAt: state.composer.remindAt }));
+  let remindAt = state.composer.remindAt;
+  if (!remindAt) {
+    const parsed = await slate.parse(title).catch(() => null);
+    if (parsed && parsed.remindAt && parsed.phrase !== state.composer.dismissedPhrase) {
+      title = parsed.title;
+      remindAt = parsed.remindAt;
+    }
+  }
+  const added = await slate.add({ title, priority: priority || state.composer.priority, remindAt }).catch((e) => { showToast(e.message); return null; });
+  await refresh();
+  if (added) flash([added.id]);
   input.value = '';
-  state.composer = { priority: 'none', remindAt: null };
+  state.composer = { priority: 'none', remindAt: null, parsed: null, dismissedPhrase: null };
   renderComposer();
+}
+
+function flash(ids) {
+  for (const id of ids) {
+    const li = document.querySelector(`.item[data-id="${id}"]`);
+    if (!li) continue;
+    li.classList.remove('flash');
+    void li.offsetWidth;
+    li.classList.add('flash');
+  }
 }
 
 function completeTask(id) {
@@ -323,7 +382,13 @@ function wire() {
 
   composer.addEventListener('submit', (e) => { e.preventDefault(); addFromComposer(); });
   input.addEventListener('focus', () => composer.classList.add('open'));
-  input.addEventListener('input', () => composer.classList.add('open'));
+  input.addEventListener('input', () => { composer.classList.add('open'); renderComposer(); scheduleParse(); });
+  $('#parsedDismiss').addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.composer.dismissedPhrase = state.composer.parsed && state.composer.parsed.phrase;
+    renderComposer();
+    input.focus();
+  });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { input.value = ''; input.blur(); }
   });
@@ -429,8 +494,28 @@ async function onUpdateAction() {
   renderUpdate(await slate.checkUpdate());
 }
 
-async function openSheet() {
+function renderExtension(ext) {
+  const status = (ext && ext.status) || 'not-connected';
+  const copy = {
+    'not-connected': ['Installs the Slate extension in Claude Desktop so you can say things like “what’s on my list?” or “remind me to call mom tomorrow at 6”. If you installed it before, install again to update it.', 'Install in Claude'],
+    outdated: [`An update for the Claude extension is ready (v${ext && ext.installed} → v${ext && ext.bundled}). Install it again to update.`, 'Update in Claude'],
+    current: [`Connected · extension v${ext && ext.installed}. Ask Claude things like “what’s on my list?”`, 'Reinstall'],
+  }[status];
+  $('#claudeSub').textContent = copy[0];
+  $('#installClaude').textContent = copy[1];
+  $('#installClaude').classList.toggle('btn-secondary', status === 'current');
+  $('#menuBtn').classList.toggle('has-badge', status === 'outdated');
+}
+
+async function refreshSettings() {
   const s = await slate.getSettings().catch(() => ({}));
+  renderExtension(s.extension);
+  $('#shortcutRow').hidden = !s.shortcut;
+  return s;
+}
+
+async function openSheet() {
+  const s = await refreshSettings();
   $('#loginToggle').checked = !!s.openAtLogin;
   $('#scrim').hidden = false;
   $('#sheet').hidden = false;
@@ -446,5 +531,10 @@ refresh();
 $('#updatePill').addEventListener('click', onUpdateAction);
 $('#updateBtn').addEventListener('click', onUpdateAction);
 slate.onUpdate(renderUpdate);
+slate.onExternal(onExternal);
+slate.onNotice((text) => showToast(text, null, 12000));
+slate.onFocusTask((id) => setTimeout(() => focusTask(id), 100));
+refreshSettings();
+window.addEventListener('focus', refreshSettings);
 slate.getUpdate().then(renderUpdate).catch(() => {});
 slate.version().then((v) => ($('#appVersion').textContent = v)).catch(() => {});
