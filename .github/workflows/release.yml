@@ -1,20 +1,49 @@
-# Backup build on GitHub's Windows machines. Releases normally go out via release.bat.
-name: Build Windows (manual)
+# Pushing a tag like v1.2.0 builds Slate on Windows and publishes a GitHub Release
+# with the installer, latest.yml and blockmap, so installed copies update themselves.
+# Running it manually (Actions tab → Run workflow) just builds, without publishing.
+name: Release
 
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+
+      - name: Check tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "v$v" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version $v"; exit 1
+          fi
+
       - run: npm ci
-      - run: npm run dist
+      - run: npm run pack:extension
+
+      - name: Build and publish
+        if: startsWith(github.ref, 'refs/tags/')
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build only
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        run: npx electron-builder --win --publish never
+
       - uses: actions/upload-artifact@v4
         with:
           name: Slate-windows
