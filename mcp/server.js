@@ -1,18 +1,22 @@
 #!/usr/bin/env node
-// Slate — Claude Desktop extension (MCP server over stdio). Zero dependencies.
-// Reads and writes the same tasks.json the Slate desktop app uses.
+// Slate's MCP tool server (stdio, zero dependencies). Claude Desktop runs it through
+// the Slate extension (extension/loader.js); it reads and writes the same tasks.json
+// as the app. Shipped in the app as resources/mcp and inside the extension as a fallback.
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
+
+// Packaged next to store.js; in the repo it lives in shared/.
 let store;
-try { store = require('./store'); } catch (_) { store = require('../../shared/store'); }
+try { store = require('./store'); } catch (_) { store = require('../shared/store'); }
 
 const SERVER_INFO = { name: 'slate', version: '1.3.0' };
+const PRIORITY_ENUM = store.PRIORITIES;
 
-// Tell the Slate app which extension version Claude is running, so it can offer updates.
+// Lets the app show "Connected": written each time Claude starts the server.
 function heartbeat(client) {
   try {
-    const fs = require('fs');
-    const path = require('path');
     fs.mkdirSync(store.dataDir(), { recursive: true });
     fs.writeFileSync(path.join(store.dataDir(), 'extension.json'), JSON.stringify({
       version: SERVER_INFO.version,
@@ -22,7 +26,6 @@ function heartbeat(client) {
     }, null, 2));
   } catch (_) {}
 }
-const PRIORITY_ENUM = ['high', 'medium', 'low', 'none'];
 
 function localNow() {
   const d = new Date();

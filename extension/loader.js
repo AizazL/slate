@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Slate — Claude Desktop extension entry point.
+// Slate — Claude Desktop extension entry point (packed as server/index.js in Slate.mcpb).
 //
 // This file is all the extension does: find the Slate app on this computer and run
 // the tool server that ships inside it, so Claude always uses the server from the

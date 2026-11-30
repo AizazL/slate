@@ -1,7 +1,7 @@
-// Builds two things from extension/:
-//  - dist-mcp/          the tool server shipped inside the app (resources/mcp)
-//  - dist-extension/Slate.mcpb   the Claude Desktop extension: a small loader that
-//    runs the app's server, plus a bundled copy of the server as a fallback.
+// Builds two things:
+//  - dist-mcp/                  the tool server (mcp/) shipped inside the app as resources/mcp
+//  - dist-extension/Slate.mcpb  the Claude Desktop extension: extension/loader.js, which
+//    runs the app's server, plus a bundled copy of the server as a fallback
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -16,15 +16,15 @@ const copy = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true })
 // 1. Server for the app
 const mcp = path.join(root, 'dist-mcp');
 fs.rmSync(mcp, { recursive: true, force: true });
-copy('extension/server/index.js', path.join(mcp, 'index.js'));
+copy('mcp/server.js', path.join(mcp, 'index.js'));
 copy('shared/store.js', path.join(mcp, 'store.js'));
 
 // 2. Extension
 fs.rmSync(outDir, { recursive: true, force: true });
 copy('extension/manifest.json', path.join(stage, 'manifest.json'));
 copy('assets/icon.png', path.join(stage, 'icon.png'));
-copy('extension/loader/index.js', path.join(stage, 'server', 'index.js'));
-copy('extension/server/index.js', path.join(stage, 'server', 'bundled', 'index.js'));
+copy('extension/loader.js', path.join(stage, 'server', 'index.js'));
+copy('mcp/server.js', path.join(stage, 'server', 'bundled', 'index.js'));
 copy('shared/store.js', path.join(stage, 'server', 'bundled', 'store.js'));
 
 const bin = path.join(root, 'node_modules', '@anthropic-ai', 'mcpb', 'dist', 'cli', 'cli.js');
