@@ -28,3 +28,12 @@ run('validate', path.join(stage, 'manifest.json'));
 run('pack', stage, out);
 fs.rmSync(stage, { recursive: true, force: true });
 console.log(`\nBuilt ${path.relative(root, out)}`);
+
+// The same server, staged for the app itself: Slate runs it from resources/mcp
+// when it connects to Claude Desktop (see "Claude connection" in src/main.js).
+const mcp = path.join(root, 'dist-mcp');
+fs.rmSync(mcp, { recursive: true, force: true });
+fs.mkdirSync(mcp, { recursive: true });
+fs.copyFileSync(path.join(root, 'extension', 'server', 'index.js'), path.join(mcp, 'index.js'));
+fs.copyFileSync(path.join(root, 'shared', 'store.js'), path.join(mcp, 'store.js'));
+console.log('Staged dist-mcp/');

@@ -2,7 +2,8 @@
 #
 # - Every push and pull request: install, run tests, build the Windows app.
 # - Push to main with a version in package.json that hasn't been released yet:
-#   also publish GitHub Release v<version> (installer, latest.yml, blockmap, zip).
+#   after the built app passes scripts/check-build.js, publish GitHub Release
+#   v<version> (installer, latest.yml, blockmap, zip).
 #   Every installed copy of Slate picks it up and updates itself.
 #
 # To ship: bump "version" in package.json and push to main. Nothing else.
@@ -56,17 +57,13 @@ jobs:
 
       - run: npm run pack:extension
 
-      - name: Build and publish v${{ steps.release.outputs.version }}
-        if: steps.release.outputs.publish == 'true'
-        run: npx electron-builder --win --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build only
-        if: steps.release.outputs.publish != 'true'
+      - name: Build
         run: npx electron-builder --win --publish never
 
-      - name: Write release notes
+      - name: Check the built app
+        run: node scripts/check-build.js dist/win-unpacked
+
+      - name: Publish v${{ steps.release.outputs.version }}
         if: steps.release.outputs.publish == 'true'
         shell: bash
         env:
@@ -74,11 +71,17 @@ jobs:
         run: |
           version="${{ steps.release.outputs.version }}"
           tag="v$version"
-          # Prefer the "## <version>" section of CHANGELOG.md; fall back to GitHub's generated notes.
+          # Notes: the "## <version>" section of CHANGELOG.md, then GitHub's generated notes.
           notes=$(awk -v v="## $version" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed -e '/./,$!d')
-          generated=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$tag" --jq .body)
+          generated=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" --jq .body)
           if [ -n "$notes" ]; then notes="$notes"$'\n\n'"$generated"; else notes="$generated"; fi
-          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Slate ${{ steps.release.outputs.version }}" --notes "$notes"
+          gh release create "$tag" \
+            "dist/Slate-Setup-$version.exe" \
+            "dist/Slate-Setup-$version.exe.blockmap" \
+            dist/latest.yml \
+            "dist/Slate-$version-win.zip" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Slate $version" --notes "$notes"
 
       - uses: actions/upload-artifact@v4
         with:

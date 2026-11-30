@@ -7,7 +7,7 @@
     "start": "electron .",
     "pack:extension": "node scripts/pack-extension.js",
     "dist": "npm run pack:extension && electron-builder --win --publish never",
-    "test": "node --test test/store.test.js test/safety.test.js test/parse.test.js test/mcp.test.js"
+    "test": "node --test test/store.test.js test/safety.test.js test/parse.test.js test/claude-config.test.js test/mcp.test.js"
   },
   "author": "Slate",
   "license": "MIT",
@@ -32,8 +32,8 @@
     ],
     "extraResources": [
       {
-        "from": "dist-extension/Slate.mcpb",
-        "to": "Slate.mcpb"
+        "from": "dist-mcp",
+        "to": "mcp"
       }
     ],
     "win": {
