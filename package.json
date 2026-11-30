@@ -1,0 +1,65 @@
+{
+  "name": "slate",
+  "version": "1.0.0",
+  "description": "A calm, dark, minimal to-do list for Windows that Claude can read and update.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack:extension": "node scripts/pack-extension.js",
+    "dist": "npm run pack:extension && electron-builder --win --publish never"
+  },
+  "author": "Slate",
+  "license": "MIT",
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "electron": "^38.8.6",
+    "electron-builder": "^26.18.0"
+  },
+  "productName": "Slate",
+  "build": {
+    "appId": "com.slate.todo",
+    "productName": "Slate",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "shared/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "dist-extension/Slate.mcpb",
+        "to": "Slate.mcpb"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": true,
+      "artifactName": "Slate-${version}-win.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Slate",
+      "artifactName": "Slate-Setup-${version}.exe"
+    }
+  }
+}
