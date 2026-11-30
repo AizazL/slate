@@ -87,6 +87,12 @@
     <div class="card">
       <div class="card-title">Connect to Claude</div>
       <p class="card-sub" id="claudeSub">Lets Claude Desktop see and update your list.</p>
+      <ol class="steps" id="claudeSteps" hidden>
+        <li>In Claude, open <b>Settings → Desktop app → Extensions</b>.</li>
+        <li>Drag <b>Slate.mcpb</b> from the File Explorer window that just opened onto that page.</li>
+        <li>Click <b>Install</b>.</li>
+      </ol>
+      <p class="waiting" id="claudeWaiting" hidden><span class="pulse"></span>Waiting for Claude…</p>
       <button class="btn-primary" id="installClaude">Connect to Claude</button>
     </div>
 

@@ -33,4 +33,16 @@ function writeEntry(file, key, spec) {
   fs.renameSync(tmp, file);
 }
 
-module.exports = { readConfig, hasEntry, getEntry, writeEntry };
+// Removes one entry; leaves the file untouched if the entry isn't there.
+function removeEntry(file, key) {
+  if (!fs.existsSync(file)) return false;
+  const cfg = readConfig(file);
+  if (!cfg.mcpServers || !cfg.mcpServers[key]) return false;
+  delete cfg.mcpServers[key];
+  const tmp = `${file}.slate.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2));
+  fs.renameSync(tmp, file);
+  return true;
+}
+
+module.exports = { readConfig, hasEntry, getEntry, writeEntry, removeEntry };

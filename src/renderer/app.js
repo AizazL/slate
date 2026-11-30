@@ -492,28 +492,42 @@ async function onUpdateAction() {
 }
 
 let claudeState = 'not-connected';
+let claudeWaiting = false;
+let claudePoll = null;
+
 function renderClaude(c) {
+  const was = claudeState;
   claudeState = (c && c.status) || 'not-connected';
-  const [sub, btn] = {
-    'no-claude': ['Slate works with Claude Desktop. Install it, open it once, then come back here.', 'Get Claude Desktop'],
-    'not-connected': ['Lets Claude Desktop see and update your list. Ask things like “what’s on my list?” or “remind me to call mom tomorrow at 6”.', 'Connect to Claude'],
-    restart: ['Almost done. Quit Claude Desktop completely (right-click its tray icon → Quit) and open it again.', 'Connect again'],
-    connected: ['Connected. Ask Claude things like “what’s on my list?”', 'Reconnect'],
-  }[claudeState];
-  $('#claudeSub').textContent = sub;
-  $('#installClaude').textContent = btn;
-  $('#installClaude').classList.toggle('btn-secondary', claudeState === 'restart' || claudeState === 'connected');
+  if (claudeState === 'connected') {
+    if (claudeWaiting) showToast('Connected to Claude. Try asking “what’s on my list?”', null, 7000);
+    claudeWaiting = false;
+    clearInterval(claudePoll);
+  }
+  const waiting = claudeWaiting && claudeState !== 'connected';
+  $('#claudeSub').textContent = claudeState === 'connected'
+    ? 'Connected. Ask Claude things like “what’s on my list?” or “remind me to call mom tomorrow at 6”.'
+    : waiting
+      ? 'Three steps, one time only:'
+      : 'Lets Claude Desktop see and update your list. It takes three quick steps, once.';
+  $('#claudeSteps').hidden = !waiting;
+  $('#claudeWaiting').hidden = !waiting;
+  $('#installClaude').textContent = claudeState === 'connected' ? 'Show extension file' : waiting ? 'Show the file again' : 'Connect to Claude';
+  $('#installClaude').classList.toggle('btn-secondary', claudeState === 'connected' || waiting);
   $('#menuBtn').classList.remove('has-badge');
+  void was;
 }
 
 async function onClaudeButton() {
-  if (claudeState === 'no-claude') return slate.downloadClaude();
   try {
-    renderClaude(await slate.connectClaude());
-    showToast('Connected. Restart Claude Desktop to finish.', null, 7000);
+    await slate.revealExtension();
   } catch (err) {
-    showToast(err.message, null, 8000);
+    return showToast(err.message, null, 8000);
   }
+  if (claudeState === 'connected') return;
+  claudeWaiting = true;
+  renderClaude({ status: claudeState });
+  clearInterval(claudePoll);
+  claudePoll = setInterval(async () => renderClaude(await slate.claudeStatus().catch(() => null)), 2000);
 }
 
 async function refreshSettings() {

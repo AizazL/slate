@@ -48,3 +48,12 @@ test('handles an empty file and a malformed mcpServers value', () => {
   cc.writeEntry(f, 'slate', spec);
   assert.deepEqual(cc.getEntry(f, 'slate'), spec);
 });
+
+test('removeEntry removes only Slate’s entry', () => {
+  const f = tmp();
+  fs.writeFileSync(f, JSON.stringify({ mcpServers: { other: { command: 'x' }, slate: spec }, theme: 'dark' }));
+  assert.equal(cc.removeEntry(f, 'slate'), true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(f, 'utf8')), { mcpServers: { other: { command: 'x' } }, theme: 'dark' });
+  assert.equal(cc.removeEntry(f, 'slate'), false, 'no-op when absent');
+  assert.equal(cc.removeEntry(f + '.missing', 'slate'), false, 'no-op when file missing');
+});

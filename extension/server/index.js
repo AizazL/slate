@@ -6,7 +6,7 @@
 let store;
 try { store = require('./store'); } catch (_) { store = require('../../shared/store'); }
 
-const SERVER_INFO = { name: 'slate', version: '1.1.0' }; // keep in sync with extension/manifest.json
+const SERVER_INFO = { name: 'slate', version: '1.3.0' };
 
 // Tell the Slate app which extension version Claude is running, so it can offer updates.
 function heartbeat(client) {
@@ -16,6 +16,7 @@ function heartbeat(client) {
     fs.mkdirSync(store.dataDir(), { recursive: true });
     fs.writeFileSync(path.join(store.dataDir(), 'extension.json'), JSON.stringify({
       version: SERVER_INFO.version,
+      from: process.env.SLATE_SERVER_FROM || 'direct',
       client: client || null,
       lastSeen: new Date().toISOString(),
     }, null, 2));

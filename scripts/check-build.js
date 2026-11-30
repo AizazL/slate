@@ -1,8 +1,7 @@
 // Smoke-tests a built app before it's published:
 //  1. the files the app needs are inside app.asar
-//  2. the Claude server ships in resources/mcp
-//  3. that server actually starts through the app's own exe and answers MCP,
-//     exactly the way Claude Desktop launches it
+//  2. the tool server (resources/mcp) and the extension (Slate.mcpb) ship with it
+//  3. the packed Claude extension, run like Claude runs it, serves that server
 // Usage: node scripts/check-build.js [dist/win-unpacked]
 'use strict';
 const fs = require('fs');
@@ -25,17 +24,20 @@ for (const f of required) if (!inAsar.has(f)) fail(`app.asar is missing ${f}`);
 console.log(`✓ app.asar has all ${required.length} required files`);
 
 for (const f of ['index.js', 'store.js']) if (!fs.existsSync(path.join(resources, 'mcp', f))) fail(`resources/mcp/${f} missing`);
-console.log('✓ Claude server is in resources/mcp');
+if (!fs.existsSync(path.join(resources, 'Slate.mcpb'))) fail('resources/Slate.mcpb missing');
+console.log('✓ tool server (resources/mcp) and Claude extension (Slate.mcpb) are bundled');
 
-const exe = fs.readdirSync(unpacked).find((f) => (process.platform === 'win32' ? /^slate\.exe$/i : /^slate$/).test(f));
-if (!exe) fail('app executable not found');
-
+// Run the packed extension the way Claude Desktop does (Node, stdio), pointed at
+// this build through install.json, and make sure it serves this build's server.
+const loader = path.join(root, 'dist-extension', 'stage', 'server', 'index.js');
+if (!fs.existsSync(loader)) fail('dist-extension/stage missing; run npm run pack:extension');
 const dataDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'slate-check-'));
-const proc = spawn(path.join(unpacked, exe), [path.join(resources, 'mcp', 'index.js')], {
-  env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', SLATE_DATA_DIR: dataDir },
+fs.writeFileSync(path.join(dataDir, 'install.json'), JSON.stringify({ server: path.join(resources, 'mcp', 'index.js') }));
+const proc = spawn(process.execPath, [loader], {
+  env: { ...process.env, SLATE_DATA_DIR: dataDir },
   stdio: ['pipe', 'pipe', 'inherit'],
 });
-const timer = setTimeout(() => { proc.kill(); fail('Claude server did not answer within 20s'); }, 20000);
+const timer = setTimeout(() => { proc.kill(); fail('extension did not answer within 20s'); }, 20000);
 let out = '';
 proc.stdout.on('data', (d) => {
   out += d;
@@ -48,7 +50,9 @@ proc.stdout.on('data', (d) => {
   const tools = list.result.tools.map((t) => t.name);
   if (!tools.includes('list_tasks') || !tools.includes('add_task')) fail(`unexpected tools: ${tools}`);
   if (add.result.isError) fail(`add_task failed: ${add.result.content[0].text}`);
-  console.log(`✓ Claude server runs through ${exe} (${tools.length} tools, add_task works)`);
+  const beat = JSON.parse(fs.readFileSync(path.join(dataDir, 'extension.json'), 'utf8'));
+  if (beat.from !== 'installed') fail(`extension used its ${beat.from} server instead of the app's`);
+  console.log(`✓ Claude extension runs this build's tool server (${tools.length} tools, add_task works)`);
 });
 const send = (m) => proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
 send({ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '1' } } });

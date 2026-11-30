@@ -191,73 +191,56 @@ function registerShortcut() {
 }
 
 // ---- Claude connection ---------------------------------------------------
-// Slate registers its own MCP server in Claude Desktop's config. The server runs
-// from Slate's install (Slate.exe in Node mode), so it updates with Slate and
-// there is no separate extension to install or keep current.
-const SERVER_KEY = 'slate';
-
-function claudeConfigFiles() {
-  const home = require('os').homedir();
-  const dirs = [];
-  if (process.platform === 'win32') {
-    const appData = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
-    const localAppData = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
-    dirs.push(path.join(appData, 'Claude'));
-    // Microsoft Store (MSIX) installs keep their settings inside the package folder.
-    try {
-      const pkgs = path.join(localAppData, 'Packages');
-      for (const name of fs.readdirSync(pkgs)) {
-        if (/^(Anthropic)?Claude_/i.test(name)) dirs.push(path.join(pkgs, name, 'LocalCache', 'Roaming', 'Claude'));
-      }
-    } catch (_) {}
-  } else if (process.platform === 'darwin') {
-    dirs.push(path.join(home, 'Library', 'Application Support', 'Claude'));
-  } else {
-    dirs.push(path.join(process.env.XDG_CONFIG_HOME || path.join(home, '.config'), 'Claude'));
-  }
-  if (process.env.SLATE_CLAUDE_DIR) dirs.splice(0, dirs.length, process.env.SLATE_CLAUDE_DIR); // tests
-  return dirs.filter((d) => fs.existsSync(d)).map((d) => path.join(d, 'claude_desktop_config.json'));
+// Claude Desktop runs Slate's tools through a small desktop extension (Slate.mcpb)
+// that the user drags into Claude once. The extension finds this app through
+// install.json and runs the tool server shipped in resources/mcp, so it picks up
+// every Slate update without being reinstalled.
+function extensionFile() {
+  const packed = path.join(process.resourcesPath || '', 'Slate.mcpb');
+  return fs.existsSync(packed) ? packed : path.join(__dirname, '..', 'dist-extension', 'Slate.mcpb');
 }
 
-function serverSpec() {
-  const script = app.isPackaged
+function serverFile() {
+  return app.isPackaged
     ? path.join(process.resourcesPath, 'mcp', 'index.js')
     : path.join(__dirname, '..', 'extension', 'server', 'index.js');
-  return { command: process.execPath, args: [script], env: { ELECTRON_RUN_AS_NODE: '1' } };
 }
 
-function configuredFiles() {
-  return claudeConfigFiles().filter((f) => claudeConfig.hasEntry(f, SERVER_KEY));
+function writeInstallPointer() {
+  fs.mkdirSync(store.dataDir(), { recursive: true });
+  fs.writeFileSync(path.join(store.dataDir(), 'install.json'), JSON.stringify({
+    server: serverFile(),
+    app: process.execPath,
+    version: app.getVersion(),
+  }, null, 2));
 }
 
-function connectClaude() {
-  const files = claudeConfigFiles();
-  if (!files.length) throw new Error('Couldn’t find Claude Desktop. Install it and open it once, then try again.');
-  files.forEach((f) => claudeConfig.writeEntry(f, SERVER_KEY, serverSpec()));
-  patchSettings({ claudeConnectedAt: new Date().toISOString() });
-  return claudeStatus();
-}
-
-// Keep the entry pointing at this exe (e.g. after the install folder changes).
-function refreshClaudeEntry() {
-  const want = JSON.stringify(serverSpec());
-  for (const f of configuredFiles()) {
-    try {
-      if (JSON.stringify(claudeConfig.getEntry(f, SERVER_KEY)) !== want) claudeConfig.writeEntry(f, SERVER_KEY, serverSpec());
-    } catch (_) {}
-  }
-}
-
-// "no-claude" | "not-connected" | "restart" | "connected"
+// "connected" once Claude has started the extension at least once.
 function claudeStatus() {
-  if (!claudeConfigFiles().length) return { status: 'no-claude' };
-  if (!configuredFiles().length) return { status: 'not-connected' };
   let seen = null;
   try { seen = JSON.parse(fs.readFileSync(path.join(store.dataDir(), 'extension.json'), 'utf8')); } catch (_) {}
-  const since = (readSettings() || {}).claudeConnectedAt;
-  // The server reports in each time Claude starts it; until then Claude needs a restart.
-  if (!seen || (since && seen.lastSeen < since)) return { status: 'restart' };
-  return { status: 'connected', lastSeen: seen.lastSeen };
+  if (!seen) return { status: 'not-connected' };
+  return { status: 'connected', lastSeen: seen.lastSeen, from: seen.from || null };
+}
+
+// Slate 1.2.1 added itself to Claude's config file directly. That turned out to be
+// unreliable, so remove the entry it wrote (only ours, nothing else).
+function removeOldConfigEntry() {
+  const s = readSettings() || {};
+  if (!s.claudeConnectedAt || s.claudeConfigCleaned) return;
+  const home = require('os').homedir();
+  const appData = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
+  const localAppData = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+  const files = [path.join(appData, 'Claude', 'claude_desktop_config.json')];
+  try {
+    for (const name of fs.readdirSync(path.join(localAppData, 'Packages'))) {
+      if (/^(Anthropic)?Claude_/i.test(name)) files.push(path.join(localAppData, 'Packages', name, 'LocalCache', 'Roaming', 'Claude', 'claude_desktop_config.json'));
+    }
+  } catch (_) {}
+  for (const f of files) {
+    try { claudeConfig.removeEntry(f, 'slate'); } catch (_) {}
+  }
+  patchSettings({ claudeConfigCleaned: true });
 }
 
 // ---- Updates --------------------------------------------------------------
@@ -539,7 +522,13 @@ handle('settings:get', () => ({
   claude: claudeStatus(),
 }));
 handle('settings:setOpenAtLogin', (on) => { setLoginItem(!!on); return loginItemEnabled(); });
-handle('claude:connect', () => connectClaude());
+handle('claude:status', () => claudeStatus());
+handle('claude:reveal', () => {
+  const f = extensionFile();
+  if (!fs.existsSync(f)) throw new Error('Extension file not found.');
+  shell.showItemInFolder(f);
+  return true;
+});
 handle('claude:download', () => { shell.openExternal('https://claude.ai/download'); return true; });
 handle('app:version', () => app.getVersion());
 handle('update:get', () => update);
@@ -572,7 +561,8 @@ app.whenReady().then(() => {
   const launchUrl = urlFromArgv(process.argv);
   const startHidden = process.argv.includes('--hidden') || !!launchUrl;
 
-  try { refreshClaudeEntry(); } catch (_) {}
+  try { writeInstallPointer(); } catch (_) {}
+  try { removeOldConfigEntry(); } catch (_) {}
   takeSnapshot();
   const recovery = store.takeRecovery();
   own(() => store.pruneCompleted(30));
