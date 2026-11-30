@@ -56,7 +56,7 @@ Slate's tools work in Claude Desktop chat. Claude on the web and on your phone c
 npm install
 npm start                 # run the app
 npm run pack:extension    # build dist-mcp/ (server for the app) and dist-extension/Slate.mcpb
-npm test                  # store + Claude extension tests
+npm test                  # packs the extension, then runs all tests
 npm run dist              # build the Windows installer (run on Windows)
 ```
 
@@ -69,14 +69,15 @@ Every push runs the tests and builds the app on Windows (GitHub Actions). When `
 Project layout:
 
 ```
-src/main.js          Electron main process: window, tray, reminders, file watching
-src/preload.js       Safe bridge to the UI
-src/renderer/        The one-page UI (vanilla HTML/CSS/JS)
-shared/store.js      The tasks.json store, shared by the app and the extension
-extension/server/    Claude tool server (MCP, zero dependencies), shipped in resources/mcp
-extension/loader/    Desktop extension entry point that runs the installed app's server
-test/                Tests run in CI before every release
-scripts/check-build.js  Checks the built app (and its Claude server) before publishing
+src/main.js            Electron main process: window, tray, reminders, updates, file watching
+src/preload.js         Safe bridge between the UI and the main process
+src/renderer/          The one-page UI and the quick-add box (vanilla HTML/CSS/JS)
+shared/store.js        The tasks.json store, used by the app and the tool server
+shared/parse.js        Reads "call mom tomorrow 6pm !1" into a title, priority and reminder
+mcp/server.js          The MCP tool server Claude uses (zero dependencies)
+extension/             The Claude Desktop extension: manifest + loader that runs the app's server
+scripts/               Extension packing and the pre-release check of the built app
+test/                  Tests run in CI before every release
 ```
 
 ## License
