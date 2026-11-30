@@ -29,15 +29,69 @@ function emptyDoc() {
   return { version: 1, tasks: [] };
 }
 
+function backupFile() {
+  return path.join(dataDir(), 'tasks.backup.json');
+}
+
+function parseDoc(raw) {
+  const doc = JSON.parse(raw);
+  if (!doc || typeof doc !== 'object' || !Array.isArray(doc.tasks)) throw new Error('Not a Slate task file');
+  return doc;
+}
+
+// Set when an unreadable task file was moved aside, so the app can tell the user.
+let lastRecovery = null;
+
 function read() {
-  try {
-    const raw = fs.readFileSync(dataFile(), 'utf8');
-    const doc = JSON.parse(raw);
-    if (!doc || !Array.isArray(doc.tasks)) return emptyDoc();
-    return doc;
-  } catch (e) {
-    return emptyDoc();
+  const file = dataFile();
+  let raw;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      raw = fs.readFileSync(file, 'utf8');
+      break;
+    } catch (e) {
+      if (e.code === 'ENOENT') return emptyDoc();
+      // Briefly locked while the other process saves (Windows): retry, never treat as empty.
+      if (attempt < 10 && (e.code === 'EBUSY' || e.code === 'EPERM' || e.code === 'EACCES')) { sleep(25); continue; }
+      throw e;
+    }
   }
+  try {
+    return parseDoc(raw);
+  } catch (_) {
+    // Damaged file: keep it for inspection, fall back to the daily backup.
+    const aside = path.join(dataDir(), `tasks.damaged-${Date.now()}.json`);
+    try { fs.renameSync(file, aside); } catch (_) {}
+    let doc = emptyDoc();
+    let restored = false;
+    try {
+      doc = parseDoc(fs.readFileSync(backupFile(), 'utf8'));
+      restored = true;
+    } catch (_) {}
+    lastRecovery = { at: new Date().toISOString(), restored, damagedCopy: aside };
+    write(doc);
+    return doc;
+  }
+}
+
+function takeRecovery() {
+  const r = lastRecovery;
+  lastRecovery = null;
+  return r;
+}
+
+// One rolling backup, refreshed at most once a day, before the first change of the day.
+function backupIfStale() {
+  const file = dataFile();
+  const bak = backupFile();
+  try {
+    const st = fs.statSync(bak);
+    if (Date.now() - st.mtimeMs < 24 * 60 * 60 * 1000) return;
+  } catch (_) {}
+  try {
+    parseDoc(fs.readFileSync(file, 'utf8')); // only back up a good file
+    fs.copyFileSync(file, bak);
+  } catch (_) {}
 }
 
 function sleep(ms) {
@@ -66,6 +120,7 @@ function write(doc) {
 
 // Always re-read before changing so two processes never clobber each other.
 function mutate(fn) {
+  backupIfStale();
   const doc = read();
   const result = fn(doc);
   write(doc);
@@ -186,6 +241,30 @@ function clearCompleted() {
   });
 }
 
+// Put tasks back exactly as they were (used to undo a batch of changes).
+function revert({ remove: removeIds = [], put = [] }) {
+  return mutate((doc) => {
+    doc.tasks = doc.tasks.filter((t) => !removeIds.includes(t.id));
+    for (const t of put) {
+      const i = doc.tasks.findIndex((x) => x.id === t.id);
+      if (i === -1) doc.tasks.push(t); else doc.tasks[i] = t;
+    }
+    return true;
+  });
+}
+
+function pruneCompleted(days = 30) {
+  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  const stale = read().tasks.some((t) => t.done && t.doneAt && new Date(t.doneAt).getTime() < cutoff);
+  if (!stale) return 0;
+  return mutate((doc) => {
+    const before = doc.tasks.length;
+    doc.tasks = doc.tasks.filter((t) => !(t.done && t.doneAt && new Date(t.doneAt).getTime() < cutoff));
+    return before - doc.tasks.length;
+  });
+}
+
 module.exports = {
-  PRIORITIES, dataDir, dataFile, read, list, add, update, remove, restore, clearCompleted, sortTasks,
+  PRIORITIES, dataDir, dataFile, read, list, add, update, remove, restore, revert, clearCompleted,
+  pruneCompleted, sortTasks, takeRecovery,
 };
