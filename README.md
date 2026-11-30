@@ -56,10 +56,10 @@ npm run dist              # build the Windows installer (run on Windows)
 
 ### Releasing
 
-1. Bump `version` in `package.json`.
-2. Double-click `release.bat`. It builds, commits, tags, pushes, and publishes a GitHub Release with the installer, `latest.yml` and the zip.
+1. Bump `version` in `package.json` (and `package-lock.json`).
+2. Commit, then push a matching tag: `git tag v1.2.0 && git push origin main v1.2.0`.
 
-Installed copies update themselves from that release. The GitHub Actions workflow is a manual backup build.
+GitHub Actions builds Slate on Windows and publishes a Release with the installer, `latest.yml`, the blockmap and the zip. Installed copies update themselves from it. The workflow refuses to publish if the tag doesn't match `package.json`.
 
 Project layout:
 
