@@ -53,3 +53,14 @@ test('a date at the start works too', () => {
 test('a date with nothing else is not a task', () => {
   assert.equal(parseTask('tomorrow', NOW).remindAt, null);
 });
+
+test('priority shortcuts are read and removed from the title', () => {
+  assert.deepEqual(parseTask('pay rent !1', NOW), { title: 'pay rent', text: 'pay rent', priority: 'high', remindAt: null, phrase: null });
+  assert.equal(parseTask('!med water plants', NOW).priority, 'medium');
+  const r = parseTask('call mom tomorrow 6pm !3', NOW);
+  assert.equal(r.title, 'call mom');
+  assert.equal(r.priority, 'low');
+  assert.equal(r.remindAt, at(2026, 11, 1, 18));
+  assert.equal(r.text, 'call mom tomorrow 6pm', 'full text kept for when the date is dismissed');
+  assert.equal(parseTask('wow!1 is not a token', NOW).priority, null);
+});
