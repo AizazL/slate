@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- Clean-up release, no new features. Removes code left over from earlier ways of connecting to Claude, merges duplicated helpers, and stops a needless second redraw after every change you make.
+
 ## 1.3.0
 
 - **A more reliable Claude connection.** *Connect to Claude* now uses a Claude desktop extension, Claude's supported way to add local tools: Slate shows you the file, you drag it onto Claude's Extensions page once, and Slate tells you the moment Claude is connected. This replaces 1.2.1's approach of editing Claude's settings file, which Claude doesn't always read (or keeps) on Windows. Slate removes the entry it added there.

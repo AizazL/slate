@@ -16,8 +16,9 @@ const fail = (msg) => { console.error(`✗ ${msg}`); process.exit(1); };
 
 const inAsar = new Set(asar.listPackage(path.join(resources, 'app.asar')).map((p) => p.replace(/\\/g, '/')));
 const required = [
-  '/package.json', '/src/main.js', '/src/preload.js', '/src/renderer/index.html', '/src/renderer/quickadd.html',
-  '/shared/store.js', '/shared/parse.js', '/shared/claude-config.js', '/extension/manifest.json',
+  '/package.json', '/src/main.js', '/src/preload.js', '/src/dev-capture.js',
+  '/src/renderer/index.html', '/src/renderer/quickadd.html', '/src/renderer/format.js',
+  '/shared/store.js', '/shared/parse.js',
   '/node_modules/chrono-node/package.json', '/node_modules/electron-updater/package.json',
 ];
 for (const f of required) if (!inAsar.has(f)) fail(`app.asar is missing ${f}`);

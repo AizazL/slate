@@ -35,7 +35,7 @@ jobs:
 
       - run: npm ci
 
-      - name: Test
+      - name: Test (also packs the extension and dist-mcp for the build)
         run: npm test
 
       - name: Decide whether to release
@@ -54,8 +54,6 @@ jobs:
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "Not releasing (v$version already released, or not a push to main)"
           fi
-
-      - run: npm run pack:extension
 
       - name: Build
         run: npx electron-builder --win --publish never

@@ -226,13 +226,6 @@ function remove(id) {
   });
 }
 
-function restore(task) {
-  return mutate((doc) => {
-    if (!doc.tasks.some((t) => t.id === task.id)) doc.tasks.push(task);
-    return task;
-  });
-}
-
 function clearCompleted() {
   return mutate((doc) => {
     const before = doc.tasks.length;
@@ -241,7 +234,7 @@ function clearCompleted() {
   });
 }
 
-// Put tasks back exactly as they were (used to undo a batch of changes).
+// Put tasks back exactly as they were: undo for deletes, "Clear", and Claude's changes.
 function revert({ remove: removeIds = [], put = [] }) {
   return mutate((doc) => {
     doc.tasks = doc.tasks.filter((t) => !removeIds.includes(t.id));
@@ -265,6 +258,5 @@ function pruneCompleted(days = 30) {
 }
 
 module.exports = {
-  PRIORITIES, dataDir, dataFile, read, list, add, update, remove, restore, revert, clearCompleted,
-  pruneCompleted, sortTasks, takeRecovery,
+  PRIORITIES, dataDir, dataFile, list, add, update, remove, revert, clearCompleted, pruneCompleted, takeRecovery,
 };

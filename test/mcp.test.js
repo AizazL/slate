@@ -10,7 +10,7 @@ const readline = require('readline');
 
 function startServer() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slate-mcp-'));
-  const proc = spawn(process.execPath, [path.join(__dirname, '..', 'extension', 'server', 'index.js')], {
+  const proc = spawn(process.execPath, [path.join(__dirname, '..', 'mcp', 'server.js')], {
     env: { ...process.env, SLATE_DATA_DIR: dir },
     stdio: ['pipe', 'pipe', 'inherit'],
   });

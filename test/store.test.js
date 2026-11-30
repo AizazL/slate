@@ -44,11 +44,11 @@ test('changing a reminder re-arms it', () => {
   assert.equal(u.reminded, false);
 });
 
-test('remove, restore and clear completed', () => {
+test('remove, revert and clear completed', () => {
   const t = store.add({ title: 'temp' });
   const removed = store.remove(t.id);
   assert.ok(!store.list().some((x) => x.id === t.id));
-  store.restore(removed);
+  store.revert({ put: [removed] });
   assert.ok(store.list().some((x) => x.id === t.id));
   store.update(t.id, { done: true });
   assert.ok(store.clearCompleted() >= 1);

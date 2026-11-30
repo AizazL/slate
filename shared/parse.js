@@ -1,14 +1,26 @@
-// Pulls a reminder time out of a task typed in plain English.
-// "call mom tomorrow 6pm"  ->  { title: "call mom", remindAt: <tomorrow 18:00> }
+// Reads a task typed in plain English: priority shortcuts and a reminder time.
+// "call mom tomorrow 6pm !1"  ->  { title: "call mom", priority: "high", remindAt: <tomorrow 18:00>,
+//                                 text: "call mom tomorrow 6pm" (for when the date is dismissed) }
 'use strict';
 
 const chrono = require('chrono-node');
 
 const MONTH_ONLY = /^(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)$/i;
 const DEFAULT_HOUR = 9;
+const PRIORITY_TOKENS = { 1: 'high', h: 'high', high: 'high', 2: 'medium', m: 'medium', med: 'medium', medium: 'medium', 3: 'low', l: 'low', low: 'low' };
+
+// "!1" / "!high" anywhere in the text sets the priority and is removed from the title.
+function takePriority(text) {
+  let priority = null;
+  const rest = text.replace(/(^|\s)!(high|medium|med|low|1|2|3|h|m|l)(?=\s|$)/gi, (_, sp, k) => {
+    priority = PRIORITY_TOKENS[k.toLowerCase()];
+    return sp;
+  });
+  return { text: rest.replace(/\s+/g, ' ').trim(), priority };
+}
 
 function parseTask(text, now = new Date()) {
-  const input = String(text || '');
+  const { text: input, priority } = takePriority(String(text || ''));
   const results = chrono.parse(input, now, { forwardDate: true });
   // Prefer the last date mentioned ("email Sam about Friday's meeting tomorrow" -> tomorrow).
   for (let i = results.length - 1; i >= 0; i--) {
@@ -35,9 +47,9 @@ function parseTask(text, now = new Date()) {
     const title = `${before} ${after}`.replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').trim();
     if (!title) continue; // the whole thing was a date
 
-    return { title, remindAt: date.toISOString(), phrase };
+    return { title, text: input, priority, remindAt: date.toISOString(), phrase };
   }
-  return { title: input.trim(), remindAt: null, phrase: null };
+  return { title: input, text: input, priority, remindAt: null, phrase: null };
 }
 
 module.exports = { parseTask };

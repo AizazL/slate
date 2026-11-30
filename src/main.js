@@ -9,7 +9,6 @@ const fs = require('fs');
 app.setName('Slate');
 const store = require('../shared/store');
 const { parseTask } = require('../shared/parse');
-const claudeConfig = require('../shared/claude-config');
 
 const PROTOCOL = 'slate';
 const QUICK_ADD_SHORTCUT = 'Control+Shift+Space';
@@ -87,27 +86,8 @@ function createWindow(showOnReady) {
   win.on('resize', saveBounds);
   win.on('move', saveBounds);
 
-  // Dev helper: SLATE_CAPTURE=out.png [SLATE_CAPTURE_JS="..."] grabs a screenshot and quits.
   if (process.env.SLATE_CAPTURE) {
-    win.webContents.once('did-finish-load', async () => {
-      await new Promise((r) => setTimeout(r, 900));
-      if (process.env.SLATE_CAPTURE_JS) {
-        await win.webContents.executeJavaScript(process.env.SLATE_CAPTURE_JS);
-        await new Promise((r) => setTimeout(r, Number(process.env.SLATE_CAPTURE_WAIT || 700)));
-      }
-      let target = win;
-      if (process.env.SLATE_CAPTURE_QUICK) {
-        showQuickAdd();
-        await new Promise((r) => setTimeout(r, 400));
-        await quickWin.webContents.executeJavaScript(process.env.SLATE_CAPTURE_QUICK);
-        await new Promise((r) => setTimeout(r, 600));
-        target = quickWin;
-      }
-      const img = await target.webContents.capturePage();
-      fs.writeFileSync(process.env.SLATE_CAPTURE, img.toPNG());
-      quitting = true;
-      app.quit();
-    });
+    require('./dev-capture')({ win, showQuickAdd, quickWin: () => quickWin, quit: () => { quitting = true; app.quit(); } });
   }
   win.on('close', (e) => {
     if (!quitting) {
@@ -203,7 +183,7 @@ function extensionFile() {
 function serverFile() {
   return app.isPackaged
     ? path.join(process.resourcesPath, 'mcp', 'index.js')
-    : path.join(__dirname, '..', 'extension', 'server', 'index.js');
+    : path.join(__dirname, '..', 'mcp', 'server.js');
 }
 
 function writeInstallPointer() {
@@ -219,28 +199,7 @@ function writeInstallPointer() {
 function claudeStatus() {
   let seen = null;
   try { seen = JSON.parse(fs.readFileSync(path.join(store.dataDir(), 'extension.json'), 'utf8')); } catch (_) {}
-  if (!seen) return { status: 'not-connected' };
-  return { status: 'connected', lastSeen: seen.lastSeen, from: seen.from || null };
-}
-
-// Slate 1.2.1 added itself to Claude's config file directly. That turned out to be
-// unreliable, so remove the entry it wrote (only ours, nothing else).
-function removeOldConfigEntry() {
-  const s = readSettings() || {};
-  if (!s.claudeConnectedAt || s.claudeConfigCleaned) return;
-  const home = require('os').homedir();
-  const appData = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
-  const localAppData = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
-  const files = [path.join(appData, 'Claude', 'claude_desktop_config.json')];
-  try {
-    for (const name of fs.readdirSync(path.join(localAppData, 'Packages'))) {
-      if (/^(Anthropic)?Claude_/i.test(name)) files.push(path.join(localAppData, 'Packages', name, 'LocalCache', 'Roaming', 'Claude', 'claude_desktop_config.json'));
-    }
-  } catch (_) {}
-  for (const f of files) {
-    try { claudeConfig.removeEntry(f, 'slate'); } catch (_) {}
-  }
-  patchSettings({ claudeConfigCleaned: true });
+  return { status: seen ? 'connected' : 'not-connected' };
 }
 
 // ---- Updates --------------------------------------------------------------
@@ -376,13 +335,14 @@ function settleExternal() {
   const base = pendingBase;
   pendingBase = null;
   const now = takeSnapshot();
-  send('tasks:changed', now);
-
   const recovery = store.takeRecovery();
   if (recovery) send('notice', recoveryMessage(recovery));
 
+  // Our own writes already updated the snapshot, so they show up here as no change.
   const changes = diff(base, now);
   const message = describe(changes);
+  if (!message && !recovery) return;
+  send('tasks:changed', now);
   if (!message) return;
   lastExternal = {
     token: Date.now(),
@@ -512,7 +472,7 @@ handle('tasks:list', () => store.list());
 handle('tasks:add', (t) => own(() => store.add(t)));
 handle('tasks:update', (id, patch) => own(() => store.update(id, patch)));
 handle('tasks:remove', (id) => own(() => store.remove(id)));
-handle('tasks:restore', (task) => own(() => store.restore(task)));
+handle('tasks:revert', (changes) => own(() => store.revert(changes)));
 handle('tasks:clearCompleted', () => own(() => store.clearCompleted()));
 handle('tasks:parse', (text) => parseTask(text));
 handle('tasks:undoExternal', (token) => undoExternal(token));
@@ -529,7 +489,6 @@ handle('claude:reveal', () => {
   shell.showItemInFolder(f);
   return true;
 });
-handle('claude:download', () => { shell.openExternal('https://claude.ai/download'); return true; });
 handle('app:version', () => app.getVersion());
 handle('update:get', () => update);
 handle('update:install', () => installUpdate());
@@ -540,7 +499,6 @@ handle('update:check', () => {
 });
 handle('update:download', () => { shell.openExternal('https://github.com/AizazL/slate/releases/latest'); return true; });
 handle('quickadd:close', () => { hideQuickAdd(); return true; });
-handle('quickadd:openMain', () => { hideQuickAdd(); showWindow(); return true; });
 
 // ---- Lifecycle ------------------------------------------------------------
 app.on('second-instance', (_e, argv) => {
@@ -550,7 +508,7 @@ app.on('second-instance', (_e, argv) => {
 app.on('open-url', (e, url) => { e.preventDefault(); handleUrl(url); }); // macOS
 app.on('before-quit', () => { quitting = true; });
 app.on('will-quit', () => globalShortcut.unregisterAll());
-app.on('window-all-closed', (e) => e.preventDefault && e.preventDefault());
+app.on('window-all-closed', () => {}); // keep running in the tray
 
 app.whenReady().then(() => {
   // Start with Windows by default so reminders always fire; re-apply each launch
@@ -562,7 +520,6 @@ app.whenReady().then(() => {
   const startHidden = process.argv.includes('--hidden') || !!launchUrl;
 
   try { writeInstallPointer(); } catch (_) {}
-  try { removeOldConfigEntry(); } catch (_) {}
   takeSnapshot();
   const recovery = store.takeRecovery();
   own(() => store.pruneCompleted(30));
@@ -578,6 +535,6 @@ app.whenReady().then(() => {
 
   checkReminders();
   setInterval(checkReminders, 15000);
-  setInterval(() => own(() => store.pruneCompleted(30)), 24 * 60 * 60 * 1000);
+  setInterval(() => { if (own(() => store.pruneCompleted(30))) send('tasks:changed', store.list()); }, 24 * 60 * 60 * 1000);
   initUpdater();
 });

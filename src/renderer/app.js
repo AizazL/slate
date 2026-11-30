@@ -1,5 +1,5 @@
 'use strict';
-/* global slate */
+/* global slate, fmtWhen, shortWhen */
 
 const $ = (s, el = document) => el.querySelector(s);
 const PRI = [
@@ -17,36 +17,13 @@ const state = {
   doneOpen: false,
   completing: new Set(),
   seen: new Set(),
-  composer: { priority: 'none', remindAt: null },
+  composer: { priority: 'none', remindAt: null, parsed: null, dismissedPhrase: null },
   pendingRender: false,
 };
 
 // ---------- Utilities ----------
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
-function dayDiff(a, b) { return Math.round((startOfDay(a) - startOfDay(b)) / 86400000); }
-function time(d) { return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
-
-function fmtWhen(iso) {
-  const d = new Date(iso);
-  const now = new Date();
-  const diff = dayDiff(d, now);
-  if (diff === 0) return `Today, ${time(d)}`;
-  if (diff === 1) return `Tomorrow, ${time(d)}`;
-  if (diff === -1) return `Yesterday, ${time(d)}`;
-  if (diff > 1 && diff < 7) return `${d.toLocaleDateString('en-US', { weekday: 'short' })}, ${time(d)}`;
-  const opts = { month: 'short', day: 'numeric' };
-  if (d.getFullYear() !== now.getFullYear()) opts.year = 'numeric';
-  return `${d.toLocaleDateString('en-US', opts)}, ${time(d)}`;
-}
-function shortWhen(d) {
-  const diff = dayDiff(d, new Date());
-  const day = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow'
-    : diff < 7 ? d.toLocaleDateString('en-US', { weekday: 'short' })
-    : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  return `${day} ${time(d)}`;
 }
 function toLocalInput(d) {
   const p = (n) => String(n).padStart(2, '0');
@@ -95,7 +72,6 @@ function render() {
   $('#date').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const remaining = open.filter((t) => !state.completing.has(t.id)).length;
   $('#count').textContent = remaining;
-  $('#countLabel').textContent = 'to do';
 
   $('#list').innerHTML = open.map((t) => itemHTML(t)).join('');
   $('#doneList').innerHTML = done.map((t) => itemHTML(t, true)).join('');
@@ -152,6 +128,7 @@ function editorHTML(t) {
   </div>`;
 }
 
+// The reminder read from the typed text, unless the user set one or dismissed it.
 function activeParse() {
   const p = state.composer.parsed;
   return p && p.remindAt && !state.composer.remindAt && state.composer.dismissedPhrase !== p.phrase ? p : null;
@@ -159,7 +136,7 @@ function activeParse() {
 
 function renderComposer() {
   const { remindAt } = state.composer;
-  const typed = parseQuick($('#newTitle').value).priority; // "!1" etc.
+  const typed = state.composer.parsed && state.composer.parsed.priority; // "!1" etc.
   const priority = typed || state.composer.priority;
   const pBtn = $('#newPriority');
   pBtn.querySelector('.dot').className = `dot ${priority}`;
@@ -175,22 +152,20 @@ function renderComposer() {
   if (parsed) $('#composer').classList.add('open');
 }
 
-// Reads "call mom tomorrow 6pm" as a reminder while typing (debounced).
+// Reads "call mom tomorrow 6pm !1" while typing (debounced).
 let parseTimer = null;
 function scheduleParse() {
   clearTimeout(parseTimer);
   parseTimer = setTimeout(async () => {
-    const { title } = parseQuick($('#newTitle').value);
-    state.composer.parsed = title ? await slate.parse(title).catch(() => null) : null;
+    const text = $('#newTitle').value;
+    state.composer.parsed = text.trim() ? await slate.parse(text).catch(() => null) : null;
     renderComposer();
-  }, 120);
+  }, 100);
 }
 
 // ---------- Popovers ----------
-let popClose = null;
 function closePopovers() {
   document.querySelectorAll('.popover').forEach((p) => (p.hidden = true));
-  if (popClose) { const f = popClose; popClose = null; f(); }
 }
 function placePopover(pop, anchor) {
   pop.hidden = false;
@@ -216,7 +191,7 @@ function openPriority(anchor, current, onPick) {
   placePopover(pop, anchor);
 }
 
-function openRemind(anchor, currentIso, onPick, onClose) {
+function openRemind(anchor, currentIso, onPick) {
   closePopovers();
   const pop = $('#remindPop');
   const opts = quickTimes();
@@ -237,7 +212,6 @@ function openRemind(anchor, currentIso, onPick, onClose) {
   $('#remindClear').hidden = !currentIso;
   $('#remindClear').onclick = () => { onPick(null); closePopovers(); };
   placePopover(pop, anchor);
-  popClose = onClose || null;
 }
 
 // ---------- Toast ----------
@@ -270,26 +244,14 @@ function focusTask(id) {
 }
 
 // ---------- Actions ----------
-function parseQuick(text) {
-  let priority = null;
-  const map = { 1: 'high', h: 'high', high: 'high', 2: 'medium', m: 'medium', med: 'medium', medium: 'medium', 3: 'low', l: 'low', low: 'low' };
-  const title = text.replace(/(^|\s)!(high|medium|med|low|1|2|3|h|m|l)(?=\s|$)/gi, (_, sp, k) => { priority = map[k.toLowerCase()]; return sp; }).replace(/\s+/g, ' ').trim();
-  return { title, priority };
-}
-
 async function addFromComposer() {
   const input = $('#newTitle');
-  let { title, priority } = parseQuick(input.value);
-  if (!title) return;
-  let remindAt = state.composer.remindAt;
-  if (!remindAt) {
-    const parsed = await slate.parse(title).catch(() => null);
-    if (parsed && parsed.remindAt && parsed.phrase !== state.composer.dismissedPhrase) {
-      title = parsed.title;
-      remindAt = parsed.remindAt;
-    }
-  }
-  const added = await slate.add({ title, priority: priority || state.composer.priority, remindAt }).catch((e) => { showToast(e.message); return null; });
+  const parsed = await slate.parse(input.value).catch(() => null);
+  if (!parsed || !parsed.title) return;
+  const useDate = parsed.remindAt && !state.composer.remindAt && parsed.phrase !== state.composer.dismissedPhrase;
+  const title = useDate ? parsed.title : parsed.text;
+  const remindAt = state.composer.remindAt || (useDate ? parsed.remindAt : null);
+  const added = await slate.add({ title, priority: parsed.priority || state.composer.priority, remindAt }).catch((e) => { showToast(e.message); return null; });
   await refresh();
   if (added) flash([added.id]);
   input.value = '';
@@ -318,9 +280,7 @@ function completeTask(id) {
       try { await slate.update(id, { done: true }); } catch (e) { showToast(e.message); }
       state.completing.delete(id);
       await refresh();
-      const t = state.tasks.find((x) => x.id === id);
       showToast('Done', () => slate.update(id, { done: false }));
-      void t;
     }, 320);
   }, 520);
 }
@@ -330,7 +290,7 @@ async function deleteTask(id) {
   if (!task) return;
   state.expandedId = null;
   await act(() => slate.remove(id));
-  showToast('Task deleted', () => slate.restore(task));
+  showToast('Task deleted', () => slate.revert({ put: [task] }));
 }
 
 async function saveEditor(li) {
@@ -433,7 +393,7 @@ function wire() {
   $('#clearDone').addEventListener('click', async () => {
     const done = state.tasks.filter((t) => t.done);
     await act(() => slate.clearCompleted());
-    showToast(`Cleared ${done.length}`, async () => { for (const t of done) await slate.restore(t); });
+    showToast(`Cleared ${done.length}`, () => slate.revert({ put: done }));
   });
 
   // Close popovers on outside click
@@ -496,7 +456,6 @@ let claudeWaiting = false;
 let claudePoll = null;
 
 function renderClaude(c) {
-  const was = claudeState;
   claudeState = (c && c.status) || 'not-connected';
   if (claudeState === 'connected') {
     if (claudeWaiting) showToast('Connected to Claude. Try asking “what’s on my list?”', null, 7000);
@@ -513,8 +472,6 @@ function renderClaude(c) {
   $('#claudeWaiting').hidden = !waiting;
   $('#installClaude').textContent = claudeState === 'connected' ? 'Show extension file' : waiting ? 'Show the file again' : 'Connect to Claude';
   $('#installClaude').classList.toggle('btn-secondary', claudeState === 'connected' || waiting);
-  $('#menuBtn').classList.remove('has-badge');
-  void was;
 }
 
 async function onClaudeButton() {
