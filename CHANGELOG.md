@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- **A more reliable Claude connection.** *Connect to Claude* now uses a Claude desktop extension, Claude's supported way to add local tools: Slate shows you the file, you drag it onto Claude's Extensions page once, and Slate tells you the moment Claude is connected. This replaces 1.2.1's approach of editing Claude's settings file, which Claude doesn't always read (or keeps) on Windows. Slate removes the entry it added there.
+- **The extension never needs updating.** It runs the tool server that ships inside your installed Slate, so Claude picks up improvements with every Slate update.
+
 ## 1.2.1
 
 - **Connecting to Claude is one click.** *Connect to Claude* now adds Slate to Claude Desktop directly, so there's no extension file to open (on some PCs Windows didn't know to open it with Claude). Restart Claude Desktop once afterwards.

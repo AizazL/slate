@@ -6,7 +6,7 @@
 let store;
 try { store = require('./store'); } catch (_) { store = require('../../shared/store'); }
 
-const SERVER_INFO = { name: 'slate', version: '1.2.1' };
+const SERVER_INFO = { name: 'slate', version: '1.3.0' };
 
 // Tell the Slate app which extension version Claude is running, so it can offer updates.
 function heartbeat(client) {
