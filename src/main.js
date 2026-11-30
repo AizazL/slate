@@ -85,6 +85,52 @@ function extensionPath() {
   return path.join(__dirname, '..', 'dist-extension', 'Slate.mcpb');
 }
 
+// ---- Updates ------------------------------------------------------------
+// Installed (NSIS) builds update themselves from GitHub Releases. The zip build
+// can't self-update, so it only reports that a newer version exists.
+const update = { status: 'idle', version: null, message: '' };
+let autoUpdater = null;
+
+function canSelfUpdate() {
+  if (!app.isPackaged || process.platform !== 'win32') return false;
+  // NSIS installs drop an uninstaller next to the exe.
+  return fs.readdirSync(path.dirname(process.execPath)).some((f) => /^Uninstall .*\.exe$/i.test(f));
+}
+
+function setUpdate(patch) {
+  Object.assign(update, patch);
+  if (win && !win.isDestroyed()) win.webContents.send('update:state', update);
+  if (tray) tray.setContextMenu(process.platform === 'win32' ? null : buildTrayMenu());
+}
+
+function initUpdater() {
+  if (!app.isPackaged) return;
+  try {
+    ({ autoUpdater } = require('electron-updater'));
+  } catch (e) {
+    return;
+  }
+  const self = canSelfUpdate();
+  autoUpdater.autoDownload = self;
+  autoUpdater.autoInstallOnAppQuit = self;
+  autoUpdater.on('checking-for-update', () => setUpdate({ status: 'checking', message: '' }));
+  autoUpdater.on('update-not-available', () => setUpdate({ status: 'current', message: '' }));
+  autoUpdater.on('update-available', (info) => setUpdate({ status: self ? 'downloading' : 'available', version: info.version }));
+  autoUpdater.on('download-progress', (p) => setUpdate({ status: 'downloading', message: `${Math.round(p.percent)}%` }));
+  autoUpdater.on('update-downloaded', (info) => setUpdate({ status: 'ready', version: info.version, message: '' }));
+  autoUpdater.on('error', (err) => setUpdate({ status: 'error', message: (err && err.message ? err.message : String(err)).split('\n')[0] }));
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  setTimeout(check, 8000);
+  setInterval(check, 4 * 60 * 60 * 1000);
+}
+
+function installUpdate() {
+  if (!autoUpdater || update.status !== 'ready') return false;
+  quitting = true;
+  setImmediate(() => autoUpdater.quitAndInstall(true, true));
+  return true;
+}
+
 // ---- Tray ---------------------------------------------------------------
 // The preference lives in our own settings file so it survives the app being moved.
 const settingsFile = () => path.join(store.dataDir(), 'settings.json');
@@ -108,6 +154,7 @@ function setLoginItem(on) {
 
 function buildTrayMenu() {
   return Menu.buildFromTemplate([
+    ...(update.status === 'ready' ? [{ label: `Restart to update (v${update.version})`, click: installUpdate }, { type: 'separator' }] : []),
     { label: 'Open Slate', click: showWindow },
     { type: 'separator' },
     { label: 'Start with Windows', type: 'checkbox', checked: loginItemEnabled(), click: (i) => { setLoginItem(i.checked); } },
@@ -185,6 +232,15 @@ handle('claude:install', () => {
   return true;
 });
 handle('claude:reveal', () => { shell.showItemInFolder(extensionPath()); return true; });
+handle('app:version', () => app.getVersion());
+handle('update:get', () => update);
+handle('update:install', () => installUpdate());
+handle('update:check', () => {
+  if (!autoUpdater) { setUpdate({ status: 'error', message: 'Updates work in the installed app only.' }); return update; }
+  autoUpdater.checkForUpdates().catch(() => {});
+  return update;
+});
+handle('update:download', () => { shell.openExternal('https://github.com/AizazL/slate/releases/latest'); return true; });
 
 // ---- Lifecycle ----------------------------------------------------------
 app.on('second-instance', showWindow);
@@ -200,4 +256,5 @@ app.whenReady().then(() => {
   watchFile();
   checkReminders();
   setInterval(checkReminders, 15000);
+  initUpdater();
 });

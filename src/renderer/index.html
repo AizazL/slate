@@ -15,9 +15,14 @@
         <div class="date" id="date"></div>
         <h1 class="count"><span id="count">0</span><span class="count-label" id="countLabel">to do</span></h1>
       </div>
+      <div class="head-actions">
+      <button class="update-pill" id="updatePill" hidden>
+        <span class="update-dot"></span><span id="updatePillText">Update ready</span><span class="update-cta">Restart</span>
+      </button>
       <button class="icon-btn" id="menuBtn" aria-label="Settings" title="Settings">
         <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
       </button>
+      </div>
     </header>
 
     <form class="composer" id="composer" autocomplete="off">
@@ -90,6 +95,14 @@
       </span>
       <input type="checkbox" id="loginToggle" class="switch" />
     </label>
+
+    <div class="row-toggle row-version">
+      <span>
+        <span class="card-title">Slate <span id="appVersion"></span></span>
+        <span class="card-sub" id="updateStatus">Updates install automatically.</span>
+      </span>
+      <button class="btn-ghost" id="updateBtn">Check for updates</button>
+    </div>
 
     <div class="shortcuts">
       <div><kbd>Ctrl</kbd><kbd>N</kbd> New task</div>

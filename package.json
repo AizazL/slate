@@ -60,6 +60,18 @@
       "createDesktopShortcut": true,
       "shortcutName": "Slate",
       "artifactName": "Slate-Setup-${version}.exe"
-    }
-  }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "AizazL",
+        "repo": "slate",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "repository": "https://github.com/AizazL/slate"
 }
