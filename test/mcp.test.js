@@ -1,0 +1,65 @@
+'use strict';
+// Talks to the Claude extension over stdio exactly like Claude Desktop does.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const readline = require('readline');
+
+function startServer() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slate-mcp-'));
+  const proc = spawn(process.execPath, [path.join(__dirname, '..', 'extension', 'server', 'index.js')], {
+    env: { ...process.env, SLATE_DATA_DIR: dir },
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  const pending = new Map();
+  readline.createInterface({ input: proc.stdout }).on('line', (line) => {
+    const msg = JSON.parse(line);
+    if (pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+  });
+  let next = 1;
+  const request = (method, params) => new Promise((resolve) => {
+    const id = next++;
+    pending.set(id, resolve);
+    proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+  });
+  const notify = (method) => proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', method }) + '\n');
+  const call = async (name, args = {}) => {
+    const res = await request('tools/call', { name, arguments: args });
+    return { isError: !!res.result.isError, text: res.result.content[0].text };
+  };
+  return { proc, request, notify, call };
+}
+
+test('extension speaks MCP and manages tasks', async () => {
+  const s = startServer();
+  try {
+    const init = await s.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+    assert.equal(init.result.serverInfo.name, 'slate');
+    assert.equal(init.result.protocolVersion, '2025-06-18');
+    s.notify('notifications/initialized');
+
+    const tools = (await s.request('tools/list')).result.tools.map((t) => t.name).sort();
+    assert.deepEqual(tools, ['add_task', 'clear_completed', 'complete_tasks', 'delete_tasks', 'list_tasks', 'update_task']);
+
+    const added = JSON.parse((await s.call('add_task', { tasks: [{ title: 'Buy milk', priority: 'high' }, { title: 'Walk' }] })).text);
+    assert.equal(added.added.length, 2);
+    const [milk, walk] = added.added;
+
+    await s.call('complete_tasks', { ids: [walk.id] });
+    const list = JSON.parse((await s.call('list_tasks')).text);
+    assert.equal(list.open_count, 1);
+    assert.equal(list.tasks[0].id, milk.id);
+    assert.ok(list.now.iso && list.now.timezone);
+
+    const bad = await s.call('update_task', { id: 'zzzzzz', title: 'x' });
+    assert.equal(bad.isError, true);
+
+    const unknown = await s.request('does/not/exist');
+    assert.equal(unknown.error.code, -32601);
+  } finally {
+    s.proc.kill();
+  }
+});

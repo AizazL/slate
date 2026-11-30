@@ -51,15 +51,15 @@ Claude tools: `list_tasks`, `add_task`, `update_task`, `complete_tasks`, `delete
 npm install
 npm start                 # run the app
 npm run pack:extension    # build dist-extension/Slate.mcpb
+npm test                  # store + Claude extension tests
 npm run dist              # build the Windows installer (run on Windows)
 ```
 
 ### Releasing
 
-1. Bump `version` in `package.json` (and `package-lock.json`).
-2. Commit, then push a matching tag: `git tag v1.2.0 && git push origin main v1.2.0`.
+Bump `version` in `package.json` and push to `main`. That's it.
 
-GitHub Actions builds Slate on Windows and publishes a Release with the installer, `latest.yml`, the blockmap and the zip. Installed copies update themselves from it. The workflow refuses to publish if the tag doesn't match `package.json`.
+Every push runs the tests and builds the app on Windows (GitHub Actions). When `main` has a version that hasn't been released yet, the workflow also publishes GitHub Release `v<version>` with the installer, `latest.yml`, the blockmap, the zip and auto-generated notes. Every installed copy of Slate picks it up and updates itself. If the tests fail, nothing ships.
 
 Project layout:
 
@@ -69,6 +69,7 @@ src/preload.js       Safe bridge to the UI
 src/renderer/        The one-page UI (vanilla HTML/CSS/JS)
 shared/store.js      The tasks.json store, shared by the app and the extension
 extension/           Claude Desktop extension (MCP server, zero dependencies)
+test/                Tests run in CI before every release
 ```
 
 ## License

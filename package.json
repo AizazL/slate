@@ -6,7 +6,8 @@
   "scripts": {
     "start": "electron .",
     "pack:extension": "node scripts/pack-extension.js",
-    "dist": "npm run pack:extension && electron-builder --win --publish never"
+    "dist": "npm run pack:extension && electron-builder --win --publish never",
+    "test": "node --test test/store.test.js test/mcp.test.js"
   },
   "author": "Slate",
   "license": "MIT",
