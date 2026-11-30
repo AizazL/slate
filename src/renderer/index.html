@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; script-src 'self'" />
+  <title>Slate</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="titlebar"><span class="wordmark">Slate</span></div>
+
+  <main class="app">
+    <header class="head">
+      <div>
+        <div class="date" id="date"></div>
+        <h1 class="count"><span id="count">0</span><span class="count-label" id="countLabel">to do</span></h1>
+      </div>
+      <button class="icon-btn" id="menuBtn" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+      </button>
+    </header>
+
+    <form class="composer" id="composer" autocomplete="off">
+      <span class="composer-plus" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 5v14M5 12h14"/></svg>
+      </span>
+      <input id="newTitle" type="text" placeholder="Add a task" maxlength="300" />
+      <div class="composer-tools" id="composerTools">
+        <button type="button" class="pill" id="newPriority"><span class="dot"></span><span class="pill-text">Priority</span></button>
+        <button type="button" class="pill" id="newRemind">
+          <svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>
+          <span class="pill-text">Remind me</span>
+        </button>
+        <span class="hint">Enter to add</span>
+      </div>
+    </form>
+
+    <ul class="list" id="list"></ul>
+
+    <div class="empty" id="empty" hidden>
+      <div class="empty-mark"></div>
+      <p class="empty-title">All clear.</p>
+      <p class="empty-sub">Add something above, or ask Claude to.</p>
+    </div>
+
+    <section class="done-section" id="doneSection" hidden>
+      <div class="done-head">
+        <button class="done-toggle" id="doneToggle">
+          <svg class="chev" viewBox="0 0 24 24" width="14" height="14"><path d="M9 6l6 6-6 6"/></svg>
+          Completed <span id="doneCount"></span>
+        </button>
+        <button class="text-btn" id="clearDone">Clear</button>
+      </div>
+      <ul class="list list-done" id="doneList"></ul>
+    </section>
+  </main>
+
+  <!-- Popovers -->
+  <div class="popover" id="priorityPop" hidden role="menu"></div>
+  <div class="popover" id="remindPop" hidden role="dialog">
+    <div class="pop-options" id="remindOptions"></div>
+    <div class="pop-custom">
+      <input type="datetime-local" id="remindCustom" />
+      <button class="btn-small" id="remindSet">Set</button>
+    </div>
+    <button class="pop-clear" id="remindClear">No reminder</button>
+  </div>
+
+  <!-- Settings sheet -->
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="sheet" id="sheet" hidden>
+    <div class="sheet-head">
+      <h2>Settings</h2>
+      <button class="icon-btn" id="sheetClose" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Connect to Claude</div>
+      <p class="card-sub">Installs the Slate extension in Claude Desktop so you can say things like “what’s on my list?” or “remind me to call mom tomorrow at 6”.</p>
+      <button class="btn-primary" id="installClaude">Install in Claude</button>
+      <button class="text-btn small" id="revealClaude">Show extension file</button>
+    </div>
+
+    <label class="row-toggle">
+      <span>
+        <span class="card-title">Start with Windows</span>
+        <span class="card-sub">Keeps reminders working in the background.</span>
+      </span>
+      <input type="checkbox" id="loginToggle" class="switch" />
+    </label>
+
+    <div class="shortcuts">
+      <div><kbd>Ctrl</kbd><kbd>N</kbd> New task</div>
+      <div><kbd>!1</kbd> <kbd>!2</kbd> <kbd>!3</kbd> High / medium / low, typed in a task</div>
+      <div><kbd>Esc</kbd> Close</div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast" hidden>
+    <span id="toastText"></span>
+    <button id="toastUndo">Undo</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
