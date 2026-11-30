@@ -1,0 +1,67 @@
+# Slate
+
+A calm, dark, minimal to-do list for Windows that Claude can read and update.
+
+- **One page.** A list, a box to add things, and that's it.
+- **Priorities.** High, medium, low, shown as a colored ring. The list sorts itself.
+- **Reminders.** Native Windows notifications. Slate lives in the tray, so reminders fire even when the window is closed.
+- **Cross things off.** Click the circle. Undo if you slip.
+- **Talk to Claude.** A one-click Claude Desktop extension lets Claude see your list, add tasks, set reminders and check things off.
+
+Everything is stored locally in `%APPDATA%\Slate\tasks.json`. No account and no cloud.
+
+## Install
+
+Download the latest build from [Releases](../../releases):
+
+- `Slate-Setup-x.y.z.exe`: one-click installer (recommended)
+- `Slate-x.y.z-win.zip`: unzip anywhere and run `Slate.exe`
+
+Windows SmartScreen may warn the first time, because the app isn't code-signed. Click **More info → Run anyway**.
+
+## Connect to Claude
+
+1. Open Slate, click **⋯** in the top right, then **Install in Claude**.
+2. Claude Desktop opens an install screen for the Slate extension. Click **Install**.
+3. In Claude, try:
+   - "What's on my to-do list?"
+   - "Add 'renew passport' as high priority and remind me Friday at 10am"
+   - "I finished the groceries and the dentist call, cross them off"
+
+The extension runs on Claude Desktop's built-in Node, so there's nothing else to install. It reads and writes the same file as the app, and the app updates live.
+
+Claude tools: `list_tasks`, `add_task`, `update_task`, `complete_tasks`, `delete_tasks`, `clear_completed`.
+
+## Keyboard
+
+| Keys | Action |
+| --- | --- |
+| `Ctrl` + `N` | New task |
+| `Enter` | Add task / save edit |
+| `!1` `!2` `!3` in a title | Set high / medium / low priority |
+| `Esc` | Close |
+
+## Develop
+
+```bash
+npm install
+npm start                 # run the app
+npm run pack:extension    # build dist-extension/Slate.mcpb
+npm run dist              # build the Windows installer (run on Windows)
+```
+
+Pushing a tag like `v1.0.1` makes GitHub Actions build the installer and the zip and attach them to a Release.
+
+Project layout:
+
+```
+src/main.js          Electron main process: window, tray, reminders, file watching
+src/preload.js       Safe bridge to the UI
+src/renderer/        The one-page UI (vanilla HTML/CSS/JS)
+shared/store.js      The tasks.json store, shared by the app and the extension
+extension/           Claude Desktop extension (MCP server, zero dependencies)
+```
+
+## License
+
+MIT
