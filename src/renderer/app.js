@@ -455,10 +455,7 @@ function wire() {
   $('#sheetClose').addEventListener('click', closeSheet);
   $('#scrim').addEventListener('click', closeSheet);
   $('#loginToggle').addEventListener('change', async (e) => { e.target.checked = await slate.setOpenAtLogin(e.target.checked); });
-  $('#installClaude').addEventListener('click', async () => {
-    try { await slate.installClaude(); showToast('Opening Claude…'); } catch (err) { showToast(err.message); }
-  });
-  $('#revealClaude').addEventListener('click', () => slate.revealClaude().catch((err) => showToast(err.message)));
+  $('#installClaude').addEventListener('click', onClaudeButton);
 
   slate.onChange((tasks) => { state.tasks = tasks; render(); });
   setInterval(render, 30000); // keep relative times fresh
@@ -494,22 +491,34 @@ async function onUpdateAction() {
   renderUpdate(await slate.checkUpdate());
 }
 
-function renderExtension(ext) {
-  const status = (ext && ext.status) || 'not-connected';
-  const copy = {
-    'not-connected': ['Installs the Slate extension in Claude Desktop so you can say things like “what’s on my list?” or “remind me to call mom tomorrow at 6”. If you installed it before, install again to update it.', 'Install in Claude'],
-    outdated: [`An update for the Claude extension is ready (v${ext && ext.installed} → v${ext && ext.bundled}). Install it again to update.`, 'Update in Claude'],
-    current: [`Connected · extension v${ext && ext.installed}. Ask Claude things like “what’s on my list?”`, 'Reinstall'],
-  }[status];
-  $('#claudeSub').textContent = copy[0];
-  $('#installClaude').textContent = copy[1];
-  $('#installClaude').classList.toggle('btn-secondary', status === 'current');
-  $('#menuBtn').classList.toggle('has-badge', status === 'outdated');
+let claudeState = 'not-connected';
+function renderClaude(c) {
+  claudeState = (c && c.status) || 'not-connected';
+  const [sub, btn] = {
+    'no-claude': ['Slate works with Claude Desktop. Install it, open it once, then come back here.', 'Get Claude Desktop'],
+    'not-connected': ['Lets Claude Desktop see and update your list. Ask things like “what’s on my list?” or “remind me to call mom tomorrow at 6”.', 'Connect to Claude'],
+    restart: ['Almost done. Quit Claude Desktop completely (right-click its tray icon → Quit) and open it again.', 'Connect again'],
+    connected: ['Connected. Ask Claude things like “what’s on my list?”', 'Reconnect'],
+  }[claudeState];
+  $('#claudeSub').textContent = sub;
+  $('#installClaude').textContent = btn;
+  $('#installClaude').classList.toggle('btn-secondary', claudeState === 'restart' || claudeState === 'connected');
+  $('#menuBtn').classList.remove('has-badge');
+}
+
+async function onClaudeButton() {
+  if (claudeState === 'no-claude') return slate.downloadClaude();
+  try {
+    renderClaude(await slate.connectClaude());
+    showToast('Connected. Restart Claude Desktop to finish.', null, 7000);
+  } catch (err) {
+    showToast(err.message, null, 8000);
+  }
 }
 
 async function refreshSettings() {
   const s = await slate.getSettings().catch(() => ({}));
-  renderExtension(s.extension);
+  renderClaude(s.claude);
   $('#shortcutRow').hidden = !s.shortcut;
   return s;
 }
