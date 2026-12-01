@@ -176,7 +176,7 @@ const TOOLS = [
   },
   {
     name: 'add_task',
-    description: 'Add one or more tasks to the user\'s Slate to-do list.',
+    description: 'Add one or more tasks to the user\'s Slate to-do list. For shows, games, books or anything else they want to keep a list of, use add_to_list instead.',
     inputSchema: {
       type: 'object',
       properties: {
