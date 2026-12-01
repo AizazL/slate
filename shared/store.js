@@ -25,8 +25,23 @@ function dataFile() {
   return path.join(dataDir(), 'tasks.json');
 }
 
+// Lists (Watch, Play, Read, and any the user adds) live in the same file as tasks,
+// so they share the lock, the daily backup and damaged-file recovery.
+const DEFAULT_LISTS = [
+  { id: 'watch', name: 'Watch', kind: 'watch' },
+  { id: 'play', name: 'Play', kind: 'play' },
+  { id: 'read', name: 'Read', kind: 'read' },
+];
+
 function emptyDoc() {
-  return { version: 1, tasks: [] };
+  return normalize({ version: 1, tasks: [] });
+}
+
+// Files from before lists existed get the default lists (same ids in every process).
+function normalize(doc) {
+  if (!Array.isArray(doc.lists)) doc.lists = DEFAULT_LISTS.map((l) => ({ ...l, createdAt: null }));
+  if (!Array.isArray(doc.items)) doc.items = [];
+  return doc;
 }
 
 function backupFile() {
@@ -36,7 +51,7 @@ function backupFile() {
 function parseDoc(raw) {
   const doc = JSON.parse(raw);
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.tasks)) throw new Error('Not a Slate task file');
-  return doc;
+  return normalize(doc);
 }
 
 // Set when an unreadable task file was moved aside, so the app can tell the user.
@@ -158,11 +173,11 @@ function mutate(fn) {
   }
 }
 
-function newId(existing) {
+function newId(...collections) {
   let id;
   do {
     id = crypto.randomBytes(4).toString('hex').slice(0, 6);
-  } while (existing.some((t) => t.id === id));
+  } while (collections.some((c) => c.some((x) => x.id === id)));
   return id;
 }
 
@@ -207,7 +222,7 @@ function add({ title, notes = '', priority = 'none', remindAt = null }) {
   return mutate((doc) => {
     const now = new Date().toISOString();
     const task = {
-      id: newId(doc.tasks),
+      id: newId(doc.tasks, doc.items),
       title: clean,
       notes: String(notes || '').trim(),
       priority: normPriority(priority),
@@ -266,16 +281,22 @@ function clearCompleted() {
 }
 
 // Put tasks back exactly as they were: undo for deletes, "Clear", and Claude's changes.
-function revert({ remove: removeIds = [], put = [] }) {
+// kind: 'tasks' | 'items'
+function revert({ remove: removeIds = [], put = [] }, kind = 'tasks') {
+  if (kind !== 'tasks' && kind !== 'items') throw new Error(`Can't revert ${kind}`);
   return mutate((doc) => {
-    doc.tasks = doc.tasks.filter((t) => !removeIds.includes(t.id));
+    doc[kind] = doc[kind].filter((t) => !removeIds.includes(t.id));
     for (const t of put) {
-      const i = doc.tasks.findIndex((x) => x.id === t.id);
-      if (i === -1) doc.tasks.push(t); else doc.tasks[i] = t;
+      const i = doc[kind].findIndex((x) => x.id === t.id);
+      if (i === -1) doc[kind].push(t); else doc[kind][i] = t;
     }
     return true;
   });
 }
+
+// For shared/lists.js: the whole document, and a locked read-change-save.
+const readDoc = () => read();
+const transact = (fn) => mutate(fn);
 
 function pruneCompleted(days = 30) {
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
@@ -290,4 +311,5 @@ function pruneCompleted(days = 30) {
 
 module.exports = {
   PRIORITIES, dataDir, dataFile, list, add, update, remove, revert, clearCompleted, pruneCompleted, takeRecovery,
+  readDoc, transact, newId,
 };
