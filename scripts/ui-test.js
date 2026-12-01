@@ -18,6 +18,7 @@ store.add({ title: 'Delete me', priority: 'high' });
 store.add({ title: 'Change my priority', priority: 'high' });
 store.add({ title: 'Rename me', priority: 'low' });
 store.add({ title: 'Keep my typing' });
+store.add({ title: 'Move me later' });
 
 // Runs inside the window. Returns a list of failures.
 const scenario = async () => {
@@ -61,6 +62,28 @@ const scenario = async () => {
   check(row('Half-typed'), 'typed title was not saved on blur');
   check(row('Added meanwhile'), 'list did not catch up after typing finished');
 
+  // A priority change keeps the task in place until the editor closes, then re-sorts
+  const index = (t) => [...document.querySelectorAll('#list .item')].findIndex((li) => li.querySelector('.title').textContent === t);
+  const startAt = index('Move me later');
+  press((await open('Move me later')).querySelector('[data-value=high]'));
+  await w(500);
+  check(index('Move me later') === startAt, 'task moved while its editor was still open');
+  check(row('Move me later').dataset.p === 'high' && row('Move me later').querySelector('.editor'), 'priority not shown, or editor closed, after the change');
+  row('Move me later').querySelector('.body').click(); // close the editor
+  await w(500);
+  const above = [...document.querySelectorAll('#list .item')].slice(0, index('Move me later')).map((li) => li.dataset.p);
+  check(index('Move me later') < startAt && above.every((p) => p === 'high'), `task did not re-sort among the high-priority tasks after closing (at ${index('Move me later')})`);
+
+  // Esc closes the editor and re-sorts too
+  const low = await open('Half-typed');
+  press(low.querySelector('[data-value=high]'));
+  await w(400);
+  const held = index('Half-typed');
+  document.activeElement.blur();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await w(500);
+  check(index('Half-typed') < held, 'Esc did not re-sort the edited task');
+
   // Adding from the box, with a date and a priority
   const box = document.querySelector('#newTitle');
   box.focus(); box.value = 'Call mom tomorrow 6pm !1';
@@ -95,4 +118,4 @@ if (fails.length) {
   fails.forEach((f) => console.error(`✗ ${f}`));
   process.exit(1);
 }
-console.log('✓ UI: delete, priority, title edit + priority, typing protection, add with date/priority');
+console.log('✓ UI: delete, priority, title edit + priority, typing protection, order held while editing, add with date/priority');
