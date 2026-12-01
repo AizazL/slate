@@ -130,6 +130,66 @@ const scenario = async () => {
   const mom = row('Call mom');
   check(mom && mom.dataset.p === 'high' && mom.querySelector('.when'), 'composer did not add "Call mom" with priority and reminder');
 
+  // Lists: "#watch" in the To do box goes to Watch, not the to-do list
+  box.focus(); box.value = 'Arrival #watch';
+  box.dispatchEvent(new Event('input'));
+  await w(300);
+  document.querySelector('#composer').requestSubmit();
+  await w(600);
+  check(!row('Arrival') && !row('Arrival #watch'), '#watch item was added as a task');
+  // Typing it again warns first; a second Enter adds anyway
+  box.focus(); box.value = 'arrival #watch';
+  box.dispatchEvent(new Event('input'));
+  await w(300);
+  document.querySelector('#composer').requestSubmit();
+  await w(400);
+  check(document.querySelector('#listChip').classList.contains('dup'), 'no duplicate warning for an item already on Watch');
+  box.value = ''; box.dispatchEvent(new Event('input')); box.blur();
+
+  // Open Watch: the item is there, newest first
+  press(document.querySelector('.tabs [data-view=lists]'));
+  await w(300);
+  const lrow = (n) => [...document.querySelectorAll('#listIndex .lrow')].find((r) => r.textContent.includes(n));
+  lrow('Watch').querySelector('[data-action=open]').click();
+  await w(300);
+  const irow = (t) => [...document.querySelectorAll('#viewList .item')].find((li) => li.querySelector('.title').textContent === t);
+  check(irow('Arrival'), 'item added via #watch is not on Watch');
+  const ib = document.querySelector('#itemTitle');
+  ib.focus(); ib.value = 'Heat';
+  ib.dispatchEvent(new Event('input'));
+  document.querySelector('#itemForm').requestSubmit();
+  await w(500);
+  check(document.querySelector('#itemList .item .title').textContent === 'Heat', 'newest item is not first');
+
+  // Finish it from the circle, then rate it from the prompt
+  press(irow('Heat').querySelector('[data-action=item-toggle]'));
+  await w(900);
+  const loved = [...document.querySelectorAll('#toastActions button')].find((b) => b.textContent === 'Loved');
+  check(loved, 'no rating prompt after finishing');
+  if (loved) press(loved);
+  await w(500);
+  const done = (await window.slate.getData()).items.find((i) => i.title === 'Heat');
+  check(done && done.status === 'finished' && done.rating === 'loved', `finish + rating not saved (${done && done.status}/${done && done.rating})`);
+
+  // New list, then delete it with Undo
+  press(document.querySelector('#backToLists'));
+  await w(300);
+  const nl = document.querySelector('#newListInput');
+  nl.focus(); nl.value = 'Podcasts';
+  document.querySelector('#newListForm').requestSubmit();
+  await w(500);
+  if (document.querySelector('#viewList') && !document.querySelector('#viewList').hidden) { press(document.querySelector('#backToLists')); await w(300); }
+  check(lrow('Podcasts'), 'new list not shown');
+  press(lrow('Podcasts').querySelector('[data-action=list-menu]'));
+  await w(200);
+  press(document.querySelector('#listMenu [data-menu=delete]'));
+  await w(500);
+  check(!lrow('Podcasts'), 'deleted list still shown');
+  const undo = [...document.querySelectorAll('#toastActions button')].find((b) => b.textContent === 'Undo');
+  if (undo) press(undo);
+  await w(500);
+  check(lrow('Podcasts'), `Undo did not bring the list back (undo button ${!!undo}, toast "${document.querySelector('#toastText').textContent}", lists ${state.lists.map((l) => l.name)})`);
+
   return { fails };
 };
 
@@ -160,4 +220,4 @@ if (fails.length) {
   fails.forEach((f) => console.error(`✗ ${f}`));
   process.exit(1);
 }
-console.log('✓ UI: delete, priority, title edit + priority, typing protection, order held while editing, edit in place, typed reminder, add with date/priority');
+console.log('✓ UI: delete, priority, title edit + priority, typing protection, order held while editing, edit in place, typed reminder, add with date/priority, lists (routing, duplicates, finish + rate, new/delete/undo)');

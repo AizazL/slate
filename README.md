@@ -1,13 +1,14 @@
 # Slate
 
-A calm, dark, minimal to-do list for Windows that Claude can read and update.
+A calm, dark, minimal to-do list for Windows that Claude can read and update, plus lists of things to watch, play and read.
 
-- **One page.** A list, a box to add things, and that's it.
+- **Two tabs.** To do, and Lists. A box to add things, and that's it.
 - **Type naturally.** "Call mom tomorrow 6pm" sets the reminder for you. Add `!1`, `!2` or `!3` for priority.
 - **Add from anywhere** with Ctrl+Shift+Space.
 - **Priorities.** High, medium, low, shown as a colored ring. The list sorts itself.
 - **Reminders.** Windows notifications you can snooze (10 min, 1 hour, tomorrow) or mark done. Slate lives in the tray, so reminders fire even when the window is closed; ones missed while your PC was off are grouped into one notification.
 - **Cross things off.** Click the circle. Undo if you slip.
+- **Lists.** Watch, Play, Read, or your own. Items go from Want to In progress to Finished, with a rating and notes. Type `#watch` in any add box to send something there.
 - **Talk to Claude.** A one-time drag-and-drop connects Slate to Claude Desktop, so Claude can see your list, add tasks, set reminders and check things off. Slate shows what Claude changed, with Undo.
 
 Everything is stored locally in `%APPDATA%\Slate\tasks.json`, with a daily backup alongside it. No account and no cloud.
@@ -30,10 +31,11 @@ The installed app checks GitHub Releases on launch and every few hours, download
    - "What's on my to-do list?"
    - "Add 'renew passport' as high priority and remind me Friday at 10am"
    - "I finished the groceries and the dentist call, cross them off"
+   - "Add Severance to my watch list"
 
 You only do this once. `Slate.mcpb` is a [desktop extension](https://claude.com/docs/connectors/building/mcpb), Claude's supported way to add a local tool server. It's a small loader: it finds your installed Slate (through `%APPDATA%\Slate\install.json`) and runs the tool server that ships inside it, so Claude always uses the server from your current version of Slate and the extension never needs reinstalling. If Slate can't be found, it uses a copy bundled with the extension.
 
-Claude tools: `list_tasks`, `add_task`, `update_task`, `complete_tasks`, `delete_tasks`, `clear_completed`. Changes Claude makes show up in Slate live, with Undo.
+Claude tools: `list_tasks`, `add_task`, `update_task`, `complete_tasks`, `delete_tasks`, `clear_completed`, and for lists `list_lists`, `list_items`, `add_to_list`, `update_item`, `delete_items`, `create_list`, `rename_list`, `delete_list`. Changes Claude makes show up in Slate live, with Undo.
 
 Slate's tools work in Claude Desktop chat. Claude on the web and on your phone can't reach local tools; that would need the list to live online.
 
@@ -45,6 +47,7 @@ Slate's tools work in Claude Desktop chat. Claude on the web and on your phone c
 | `Ctrl` + `N` | New task |
 | `Enter` | Add task / save edit |
 | `!1` `!2` `!3` in a title | Set high / medium / low priority |
+| `#watch` (any list name) in a title | Add to that list instead |
 | `Esc` | Close |
 
 ## Develop
