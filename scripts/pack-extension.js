@@ -17,7 +17,7 @@ const copy = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true })
 const mcp = path.join(root, 'dist-mcp');
 fs.rmSync(mcp, { recursive: true, force: true });
 copy('mcp/server.js', path.join(mcp, 'index.js'));
-copy('shared/store.js', path.join(mcp, 'store.js'));
+for (const f of ['store.js', 'lists.js', 'match.js']) copy(`shared/${f}`, path.join(mcp, f));
 
 // 2. Extension
 fs.rmSync(outDir, { recursive: true, force: true });
@@ -25,7 +25,7 @@ copy('extension/manifest.json', path.join(stage, 'manifest.json'));
 copy('assets/icon.png', path.join(stage, 'icon.png'));
 copy('extension/loader.js', path.join(stage, 'server', 'index.js'));
 copy('mcp/server.js', path.join(stage, 'server', 'bundled', 'index.js'));
-copy('shared/store.js', path.join(stage, 'server', 'bundled', 'store.js'));
+for (const f of ['store.js', 'lists.js', 'match.js']) copy(`shared/${f}`, path.join(stage, 'server', 'bundled', f));
 
 const bin = path.join(root, 'node_modules', '@anthropic-ai', 'mcpb', 'dist', 'cli', 'cli.js');
 const run = (...args) => execFileSync(process.execPath, [bin, ...args], { stdio: process.env.CI ? 'inherit' : 'pipe', cwd: root });

@@ -9,7 +9,11 @@ const path = require('path');
 
 // Packaged next to store.js; in the repo it lives in shared/.
 let store;
-try { store = require('./store'); } catch (_) { store = require('../shared/store'); }
+let lists;
+try { store = require('./store'); lists = require('./lists'); } catch (_) {
+  store = require('../shared/store');
+  lists = require('../shared/lists');
+}
 
 const SERVER_INFO = { name: 'slate', version: '1.5.0' };
 const PRIORITY_ENUM = store.PRIORITIES;
@@ -58,6 +62,107 @@ function view(t) {
 }
 
 const WHEN_HELP = 'ISO 8601 date-time. Without a UTC offset it is read as the user\'s local time (e.g. "2026-12-01T09:00"). Call list_tasks first if you need the current date/time.';
+
+const STATUS_HELP = 'want (not started), progress (in progress), finished, or dropped (didn\'t finish)';
+const RATING_HELP = 'loved, liked, or meh ("not for me"); null clears it';
+
+function itemView(i, listName) {
+  const out = { id: i.id, title: i.title, list: listName, status: i.status };
+  if (i.rating) out.rating = i.rating;
+  if (i.notes) out.notes = i.notes;
+  return out;
+}
+
+function requireList(name) {
+  const list = lists.findList(name);
+  if (!list) throw new Error(`No list matches "${name}". Lists: ${lists.lists().map((l) => l.name).join(', ')}.`);
+  return list;
+}
+
+const LIST_TOOLS = [
+  {
+    name: 'list_lists',
+    description: 'Show the user\'s Slate lists (things to watch, play, read, and any lists they made), with how many items are still open in each.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'list_items',
+    description: 'Show the items on one Slate list, or on all lists. In-progress first, then not started (newest first), then finished.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        list: { type: 'string', description: 'List name, e.g. "Watch". Omit for all lists.' },
+        status: { type: 'string', enum: ['want', 'progress', 'finished', 'dropped'], description: 'Only items with this status.' },
+      },
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'add_to_list',
+    description: 'Add things to one of the user\'s Slate lists (e.g. a show to Watch, a game to Play, a book to Read). Items already on any list are skipped and reported unless allow_duplicates is true.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        list: { type: 'string', description: 'List name, e.g. "Watch".' },
+        items: {
+          type: 'array',
+          minItems: 1,
+          items: {
+            type: 'object',
+            properties: {
+              title: { type: 'string' },
+              status: { type: 'string', enum: ['want', 'progress', 'finished', 'dropped'], description: `Default want. ${STATUS_HELP}.` },
+              rating: { type: 'string', enum: ['loved', 'liked', 'meh'] },
+              notes: { type: 'string' },
+            },
+            required: ['title'],
+          },
+        },
+        allow_duplicates: { type: 'boolean' },
+      },
+      required: ['list', 'items'],
+    },
+  },
+  {
+    name: 'update_item',
+    description: 'Change an item on a Slate list: status, rating, notes, title, or move it to another list.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Item id from list_items.' },
+        status: { type: 'string', enum: ['want', 'progress', 'finished', 'dropped'], description: STATUS_HELP },
+        rating: { type: ['string', 'null'], enum: ['loved', 'liked', 'meh', null], description: RATING_HELP },
+        notes: { type: 'string' },
+        title: { type: 'string' },
+        move_to_list: { type: 'string', description: 'Name of the list to move it to.' },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'delete_items',
+    description: 'Permanently remove items from Slate lists. To record that the user finished or gave up on something, use update_item instead.',
+    inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' }, minItems: 1 } }, required: ['ids'] },
+    annotations: { destructiveHint: true },
+  },
+  {
+    name: 'create_list',
+    description: 'Make a new Slate list, e.g. "Restaurants" or "Gift ideas".',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
+  },
+  {
+    name: 'rename_list',
+    description: 'Rename a Slate list.',
+    inputSchema: { type: 'object', properties: { list: { type: 'string' }, new_name: { type: 'string' } }, required: ['list', 'new_name'] },
+  },
+  {
+    name: 'delete_list',
+    description: 'Delete a Slate list and everything on it. Only when the user clearly asks.',
+    inputSchema: { type: 'object', properties: { list: { type: 'string' } }, required: ['list'] },
+    annotations: { destructiveHint: true },
+  },
+];
 
 const TOOLS = [
   {
@@ -134,9 +239,10 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {} },
     annotations: { destructiveHint: true },
   },
-];
+].concat(LIST_TOOLS);
 
 function callTool(name, args = {}) {
+  const nameOf = (id) => (lists.lists().find((l) => l.id === id) || {}).name || '';
   switch (name) {
     case 'list_tasks': {
       const tasks = store.list({ includeCompleted: !!args.include_completed });
@@ -163,6 +269,44 @@ function callTool(name, args = {}) {
       return { deleted: (args.ids || []).map((id) => view(store.remove(id))) };
     case 'clear_completed':
       return { deleted_count: store.clearCompleted() };
+    case 'list_lists':
+      return { lists: lists.lists().map((l) => ({ name: l.name, open: l.open, total: l.total })) };
+    case 'list_items': {
+      const list = args.list ? requireList(args.list) : null;
+      let found = lists.items(list && list.id);
+      if (args.status) found = found.filter((i) => i.status === args.status);
+      return { items: found.map((i) => itemView(i, nameOf(i.listId))) };
+    }
+    case 'add_to_list': {
+      const list = requireList(args.list);
+      const added = [];
+      const skipped = [];
+      for (const it of args.items || []) {
+        const dup = !args.allow_duplicates && lists.findDuplicate(it.title);
+        if (dup) { skipped.push({ title: it.title, already_on: dup.listName, status: dup.item.status }); continue; }
+        added.push(itemView(lists.addItem({ listId: list.id, title: it.title, status: it.status, rating: it.rating || null, notes: it.notes }), list.name));
+      }
+      return skipped.length ? { added, skipped_duplicates: skipped } : { added };
+    }
+    case 'update_item': {
+      const patch = {};
+      for (const k of ['status', 'rating', 'notes', 'title']) if (args[k] !== undefined) patch[k] = args[k];
+      if (args.move_to_list) patch.listId = requireList(args.move_to_list).id;
+      const item = lists.updateItem(args.id, patch);
+      return { updated: itemView(item, nameOf(item.listId)) };
+    }
+    case 'delete_items':
+      return { deleted: (args.ids || []).map((id) => lists.removeItem(id).title) };
+    case 'create_list':
+      return { created: lists.createList(args.name).name };
+    case 'rename_list': {
+      const list = requireList(args.list);
+      return { renamed: { from: list.name, to: lists.renameList(list.id, args.new_name).name } };
+    }
+    case 'delete_list': {
+      const gone = lists.deleteList(requireList(args.list).id);
+      return { deleted: gone.list.name, items_removed: gone.items.length };
+    }
     default:
       throw new Error(`Unknown tool: ${name}`);
   }
@@ -184,7 +328,7 @@ function handle(msg) {
           protocolVersion: (params && params.protocolVersion) || '2025-06-18',
           capabilities: { tools: { listChanged: false } },
           serverInfo: SERVER_INFO,
-          instructions: 'These tools manage the user\'s personal to-do list in the Slate desktop app. Use list_tasks to see it before making changes that reference existing tasks.',
+          instructions: 'These tools manage the user\'s Slate desktop app: a to-do list (tasks with priorities and reminders) and lists of things to watch, play, read and so on (items with a status and rating). Look things up with list_tasks / list_items before changing them.',
         };
         break;
       case 'ping':

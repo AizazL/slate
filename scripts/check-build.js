@@ -18,13 +18,13 @@ const inAsar = new Set(asar.listPackage(path.join(resources, 'app.asar')).map((p
 const required = [
   '/package.json', '/src/main.js', '/src/preload.js', '/src/dev-capture.js',
   '/src/renderer/index.html', '/src/renderer/quickadd.html', '/src/renderer/format.js',
-  '/shared/store.js', '/shared/parse.js', '/shared/reminders.js',
+  '/shared/store.js', '/shared/parse.js', '/shared/reminders.js', '/shared/lists.js', '/shared/match.js',
   '/node_modules/chrono-node/package.json', '/node_modules/electron-updater/package.json',
 ];
 for (const f of required) if (!inAsar.has(f)) fail(`app.asar is missing ${f}`);
 console.log(`✓ app.asar has all ${required.length} required files`);
 
-for (const f of ['index.js', 'store.js']) if (!fs.existsSync(path.join(resources, 'mcp', f))) fail(`resources/mcp/${f} missing`);
+for (const f of ['index.js', 'store.js', 'lists.js', 'match.js']) if (!fs.existsSync(path.join(resources, 'mcp', f))) fail(`resources/mcp/${f} missing`);
 if (!fs.existsSync(path.join(resources, 'Slate.mcpb'))) fail('resources/Slate.mcpb missing');
 console.log('✓ tool server (resources/mcp) and Claude extension (Slate.mcpb) are bundled');
 

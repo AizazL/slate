@@ -45,7 +45,8 @@ test('extension speaks MCP and manages tasks', async () => {
     s.notify('notifications/initialized');
 
     const tools = (await s.request('tools/list')).result.tools.map((t) => t.name).sort();
-    assert.deepEqual(tools, ['add_task', 'clear_completed', 'complete_tasks', 'delete_tasks', 'list_tasks', 'update_task']);
+    assert.deepEqual(tools, ['add_task', 'add_to_list', 'clear_completed', 'complete_tasks', 'create_list', 'delete_items', 'delete_list',
+      'delete_tasks', 'list_items', 'list_lists', 'list_tasks', 'rename_list', 'update_item', 'update_task']);
 
     const added = JSON.parse((await s.call('add_task', { tasks: [{ title: 'Buy milk', priority: 'high' }, { title: 'Walk' }] })).text);
     assert.equal(added.added.length, 2);
@@ -62,6 +63,35 @@ test('extension speaks MCP and manages tasks', async () => {
 
     const unknown = await s.request('does/not/exist');
     assert.equal(unknown.error.code, -32601);
+  } finally {
+    s.proc.kill();
+  }
+});
+
+test('extension manages lists', async () => {
+  const s = startServer();
+  try {
+    await s.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+    const all = JSON.parse((await s.call('list_lists')).text).lists.map((l) => l.name);
+    assert.deepEqual(all, ['Watch', 'Play', 'Read']);
+
+    const add = JSON.parse((await s.call('add_to_list', { list: 'watch', items: [{ title: 'Arcane' }, { title: 'Shogun', status: 'finished', rating: 'loved' }] })).text);
+    assert.equal(add.added.length, 2);
+    const again = JSON.parse((await s.call('add_to_list', { list: 'Play', items: [{ title: 'arcane' }] })).text);
+    assert.equal(again.added.length, 0);
+    assert.equal(again.skipped_duplicates[0].already_on, 'Watch');
+
+    const arcane = add.added[0];
+    const upd = JSON.parse((await s.call('update_item', { id: arcane.id, status: 'progress', move_to_list: 'Play' })).text).updated;
+    assert.equal(upd.list, 'Play');
+    assert.equal(upd.status, 'progress');
+
+    const watch = JSON.parse((await s.call('list_items', { list: 'Watch' })).text).items.map((i) => i.title);
+    assert.deepEqual(watch, ['Shogun']);
+    assert.equal((await s.call('list_items', { list: 'Nope' })).isError, true);
+
+    assert.equal(JSON.parse((await s.call('create_list', { name: 'Restaurants' })).text).created, 'Restaurants');
+    assert.equal(JSON.parse((await s.call('delete_list', { list: 'rest' })).text).deleted, 'Restaurants');
   } finally {
     s.proc.kill();
   }

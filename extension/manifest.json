@@ -2,9 +2,9 @@
   "manifest_version": "0.3",
   "name": "slate",
   "display_name": "Slate",
-  "version": "2.0.0",
-  "description": "Let Claude see and update your Slate to-do list.",
-  "long_description": "Connects Claude to the Slate desktop to-do app. Claude can list your tasks, add new ones with priorities and reminders, cross things off, and tidy up. Everything stays in a file on your computer. The extension runs the tool server that ships with your installed copy of Slate, so it stays current as Slate updates.",
+  "version": "2.1.0",
+  "description": "Let Claude see and update your Slate to-do list and lists.",
+  "long_description": "Connects Claude to the Slate desktop to-do app. Claude can list your tasks, add new ones with priorities and reminders, cross things off, and tidy up, and keep your watch, play and read lists. Everything stays in a file on your computer. The extension runs the tool server that ships with your installed copy of Slate, so it stays current as Slate updates.",
   "author": {
     "name": "Slate"
   },
@@ -43,6 +43,38 @@
     {
       "name": "clear_completed",
       "description": "Remove crossed-off tasks"
+    },
+    {
+      "name": "list_lists",
+      "description": "Show your lists"
+    },
+    {
+      "name": "list_items",
+      "description": "Show what's on a list"
+    },
+    {
+      "name": "add_to_list",
+      "description": "Add things to a list"
+    },
+    {
+      "name": "update_item",
+      "description": "Change status, rating or notes"
+    },
+    {
+      "name": "delete_items",
+      "description": "Remove things from a list"
+    },
+    {
+      "name": "create_list",
+      "description": "Make a new list"
+    },
+    {
+      "name": "rename_list",
+      "description": "Rename a list"
+    },
+    {
+      "name": "delete_list",
+      "description": "Delete a list"
     }
   ],
   "compatibility": {

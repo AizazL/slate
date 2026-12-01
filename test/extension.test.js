@@ -52,7 +52,7 @@ test('it runs the installed app’s server when install.json points to it', asyn
   const dir = tmp('slate-ext-');
   const install = tmp('slate-install-');
   // A stand-in for resources/mcp from a newer Slate, marked so we can tell it ran.
-  for (const f of ['index.js', 'store.js']) fs.copyFileSync(path.join(root, 'dist-mcp', f), path.join(install, f));
+  for (const f of fs.readdirSync(path.join(root, 'dist-mcp'))) fs.copyFileSync(path.join(root, 'dist-mcp', f), path.join(install, f));
   const server = path.join(install, 'index.js');
   fs.writeFileSync(server, fs.readFileSync(server, 'utf8').replace(/version: '[\d.]+' }/, "version: '9.9.9' }"));
   fs.writeFileSync(path.join(dir, 'install.json'), JSON.stringify({ server }));
