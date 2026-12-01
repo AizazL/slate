@@ -67,10 +67,11 @@
   <div class="popover" id="priorityPop" hidden role="menu"></div>
   <div class="popover" id="remindPop" hidden role="dialog">
     <div class="pop-options" id="remindOptions"></div>
-    <div class="pop-custom">
-      <input type="datetime-local" id="remindCustom" />
-      <button class="btn-small" id="remindSet">Set</button>
-    </div>
+    <form class="pop-custom" id="remindForm" autocomplete="off">
+      <input type="text" id="remindCustom" placeholder="Or type a time: “fri 3pm”" spellcheck="false" />
+      <button class="btn-small" id="remindSet" disabled>Set</button>
+    </form>
+    <div class="pop-preview" id="remindPreview" hidden></div>
     <button class="pop-clear" id="remindClear">No reminder</button>
   </div>
 
@@ -99,7 +100,7 @@
     <label class="row-toggle">
       <span>
         <span class="card-title">Start with Windows</span>
-        <span class="card-sub">Keeps reminders working in the background.</span>
+        <span class="card-sub" id="loginSub">Keeps reminders working in the background.</span>
       </span>
       <input type="checkbox" id="loginToggle" class="switch" />
     </label>

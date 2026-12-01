@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseTask } = require('../shared/parse');
+const { parseTask, parseWhen } = require('../shared/parse');
 
 // Monday 30 Nov 2026, 10:00 local
 const NOW = new Date(2026, 10, 30, 10, 0, 0);
@@ -63,4 +63,13 @@ test('priority shortcuts are read and removed from the title', () => {
   assert.equal(r.remindAt, at(2026, 11, 1, 18));
   assert.equal(r.text, 'call mom tomorrow 6pm', 'full text kept for when the date is dismissed');
   assert.equal(parseTask('wow!1 is not a token', NOW).priority, null);
+});
+
+test('reminder picker: a time typed on its own', () => {
+  assert.equal(parseWhen('fri 3pm', NOW).remindAt, at(2026, 11, 4, 15));
+  assert.equal(parseWhen('tomorrow', NOW).remindAt, at(2026, 11, 1, 9));
+  assert.equal(parseWhen('in 2 hours', NOW).remindAt, at(2026, 10, 30, 12));
+  assert.equal(parseWhen('at 5pm', NOW).remindAt, at(2026, 10, 30, 17));
+  assert.equal(parseWhen('Dec 24 at 10am', NOW).remindAt, at(2026, 11, 24, 10));
+  for (const bad of ['', 'banana', 'yesterday', 'call mom tomorrow', 'soon']) assert.equal(parseWhen(bad, NOW), null, bad);
 });

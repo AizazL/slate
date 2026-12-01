@@ -26,10 +26,7 @@ const state = {
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-function toLocalInput(d) {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
+
 
 function quickTimes() {
   const now = new Date();
@@ -257,11 +254,27 @@ function openRemind(anchor, currentIso, onPick) {
     onPick(opts[+b.dataset.i].date.toISOString());
     closePopovers();
   };
+  // Typed times use the same parser as the add box, with a live preview.
   const custom = $('#remindCustom');
-  custom.value = toLocalInput(currentIso ? new Date(currentIso) : opts[0].date);
-  $('#remindSet').onclick = () => {
-    if (!custom.value) return;
-    onPick(new Date(custom.value).toISOString());
+  const preview = $('#remindPreview');
+  let typed = null;
+  custom.value = '';
+  preview.hidden = true;
+  $('#remindSet').disabled = true;
+  custom.oninput = async () => {
+    const text = custom.value;
+    const r = text.trim() ? await slate.parseWhen(text).catch(() => null) : null;
+    if (custom.value !== text) return; // a newer keystroke is already being read
+    typed = r && r.remindAt;
+    preview.hidden = !text.trim();
+    preview.classList.toggle('bad', !typed);
+    preview.textContent = typed ? fmtWhen(typed) : 'Not a time Slate understands yet';
+    $('#remindSet').disabled = !typed;
+  };
+  $('#remindForm').onsubmit = (e) => {
+    e.preventDefault();
+    if (!typed) return;
+    onPick(typed);
     closePopovers();
   };
   $('#remindClear').hidden = !currentIso;
@@ -479,7 +492,10 @@ function wire() {
   $('#menuBtn').addEventListener('click', openSheet);
   $('#sheetClose').addEventListener('click', closeSheet);
   $('#scrim').addEventListener('click', closeSheet);
-  $('#loginToggle').addEventListener('change', async (e) => { e.target.checked = await slate.setOpenAtLogin(e.target.checked); });
+  $('#loginToggle').addEventListener('change', async (e) => {
+    e.target.checked = await slate.setOpenAtLogin(e.target.checked);
+    renderLoginSub(e.target.checked);
+  });
   $('#installClaude').addEventListener('click', onClaudeButton);
 
   slate.onChange((tasks) => { state.tasks = tasks; render(); });
@@ -556,9 +572,18 @@ async function refreshSettings() {
   return s;
 }
 
+// Reminders only fire while Slate is running, so say so when it won't start by itself.
+function renderLoginSub(on) {
+  $('#loginSub').textContent = on
+    ? 'Keeps reminders working in the background.'
+    : 'Off: reminders won’t fire after a restart until you open Slate.';
+  $('#loginSub').classList.toggle('warn', !on);
+}
+
 async function openSheet() {
   const s = await refreshSettings();
   $('#loginToggle').checked = !!s.openAtLogin;
+  renderLoginSub(!!s.openAtLogin);
   $('#scrim').hidden = false;
   $('#sheet').hidden = false;
 }

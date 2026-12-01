@@ -6,7 +6,7 @@ A calm, dark, minimal to-do list for Windows that Claude can read and update.
 - **Type naturally.** "Call mom tomorrow 6pm" sets the reminder for you. Add `!1`, `!2` or `!3` for priority.
 - **Add from anywhere** with Ctrl+Shift+Space.
 - **Priorities.** High, medium, low, shown as a colored ring. The list sorts itself.
-- **Reminders.** Windows notifications with Snooze and Done buttons. Slate lives in the tray, so reminders fire even when the window is closed.
+- **Reminders.** Windows notifications you can snooze (10 min, 1 hour, tomorrow) or mark done. Slate lives in the tray, so reminders fire even when the window is closed; ones missed while your PC was off are grouped into one notification.
 - **Cross things off.** Click the circle. Undo if you slip.
 - **Talk to Claude.** A one-time drag-and-drop connects Slate to Claude Desktop, so Claude can see your list, add tasks, set reminders and check things off. Slate shows what Claude changed, with Undo.
 
@@ -72,6 +72,7 @@ src/preload.js         Safe bridge between the UI and the main process
 src/renderer/          The one-page UI and the quick-add box (vanilla HTML/CSS/JS)
 shared/store.js        The tasks.json store, used by the app and the tool server
 shared/parse.js        Reads "call mom tomorrow 6pm !1" into a title, priority and reminder
+shared/reminders.js    Which reminders to show (on time vs grouped), snooze times
 mcp/server.js          The MCP tool server Claude uses (zero dependencies)
 extension/             The Claude Desktop extension: manifest + loader that runs the app's server
 scripts/               Extension packing, the UI test, and the pre-release check of the built app

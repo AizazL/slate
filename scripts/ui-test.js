@@ -20,6 +20,7 @@ store.add({ title: 'Rename me', priority: 'low' });
 store.add({ title: 'Keep my typing' });
 store.add({ title: 'Move me later' });
 store.add({ title: 'Edit in place' });
+store.add({ title: 'Remind me by typing' });
 
 // Runs inside the window. Returns a list of failures.
 const scenario = async () => {
@@ -106,6 +107,21 @@ const scenario = async () => {
   await w(600);
   check(!document.querySelector('.item.expanded') && row('Saved by clicking away'), 'clicking away mid-edit did not save and close');
 
+  // Typing a time in the reminder picker sets the reminder
+  press((await open('Remind me by typing')).querySelector('[data-action=remind]'));
+  await w(150);
+  const when = document.querySelector('#remindCustom');
+  when.focus(); when.value = 'tomorrow 10am';
+  when.dispatchEvent(new Event('input'));
+  await w(300);
+  check(document.querySelector('#remindPreview').textContent === 'Tomorrow, 10:00 AM', `picker preview wrong: "${document.querySelector('#remindPreview').textContent}"`);
+  document.querySelector('#remindForm').requestSubmit();
+  await w(500);
+  document.querySelector('.head').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await w(400);
+  const reminded = row('Remind me by typing');
+  check(reminded && reminded.querySelector('.when') && reminded.querySelector('.when').textContent.includes('Tomorrow, 10:00 AM'), 'typed reminder not set on the task');
+
   // Adding from the box, with a date and a priority
   const box = document.querySelector('#newTitle');
   box.focus(); box.value = 'Call mom tomorrow 6pm !1';
@@ -144,4 +160,4 @@ if (fails.length) {
   fails.forEach((f) => console.error(`✗ ${f}`));
   process.exit(1);
 }
-console.log('✓ UI: delete, priority, title edit + priority, typing protection, order held while editing, edit in place, add with date/priority');
+console.log('✓ UI: delete, priority, title edit + priority, typing protection, order held while editing, edit in place, typed reminder, add with date/priority');

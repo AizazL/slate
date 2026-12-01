@@ -52,4 +52,21 @@ function parseTask(text, now = new Date()) {
   return { title: input, text: input, priority, remindAt: null, phrase: null };
 }
 
-module.exports = { parseTask };
+// A reminder time typed on its own (the reminder picker): "fri 3pm", "in 2 hours",
+// "tomorrow". Returns { remindAt } or null if it isn't a clear time in the future.
+function parseWhen(text, now = new Date()) {
+  const input = String(text || '').trim();
+  if (!input) return null;
+  const r = chrono.parse(input, now, { forwardDate: true })[0];
+  if (!r) return null;
+  const leftover = (input.slice(0, r.index) + input.slice(r.index + r.text.length)).replace(/\b(at|on|in|by|for|this)\b|[\s.,!?]/gi, '');
+  if (leftover) return null; // there's more here than a time
+  const c = r.start;
+  if (!(c.isCertain('day') || c.isCertain('weekday') || c.isCertain('hour'))) return null;
+  const date = c.date();
+  if (!c.isCertain('hour')) date.setHours(DEFAULT_HOUR, 0, 0, 0);
+  if (date.getTime() < now.getTime() - 60 * 1000) return null;
+  return { remindAt: date.toISOString() };
+}
+
+module.exports = { parseTask, parseWhen };

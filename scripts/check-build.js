@@ -18,7 +18,7 @@ const inAsar = new Set(asar.listPackage(path.join(resources, 'app.asar')).map((p
 const required = [
   '/package.json', '/src/main.js', '/src/preload.js', '/src/dev-capture.js',
   '/src/renderer/index.html', '/src/renderer/quickadd.html', '/src/renderer/format.js',
-  '/shared/store.js', '/shared/parse.js',
+  '/shared/store.js', '/shared/parse.js', '/shared/reminders.js',
   '/node_modules/chrono-node/package.json', '/node_modules/electron-updater/package.json',
 ];
 for (const f of required) if (!inAsar.has(f)) fail(`app.asar is missing ${f}`);
