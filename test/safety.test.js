@@ -58,3 +58,19 @@ test('revert removes added tasks and restores previous versions', () => {
   assert.equal(now.find((t) => t.id === a.id).title, 'keep me');
   assert.ok(!now.some((t) => t.id === b.id));
 });
+
+test('a lock left by a crashed process is cleared, a live one is waited for', () => {
+  const lockFile = `${file}.lock`;
+  fs.writeFileSync(lockFile, '');
+  const old = new Date(Date.now() - 60 * 1000);
+  fs.utimesSync(lockFile, old, old);
+  store.add({ title: 'after a crash' }); // would throw if the stale lock blocked it
+  assert.ok(!fs.existsSync(lockFile), 'stale lock removed and own lock released');
+
+  fs.writeFileSync(lockFile, ''); // fresh lock held by "another process", released 300ms later
+  const started = Date.now();
+  require('child_process').spawn(process.execPath, ['-e', `setTimeout(() => require('fs').rmSync(${JSON.stringify(lockFile)}, { force: true }), 300)`]);
+  store.add({ title: 'waited for lock' });
+  assert.ok(Date.now() - started >= 250, 'did not wait for the held lock');
+  assert.ok(store.list().some((t) => t.title === 'waited for lock'));
+});

@@ -119,12 +119,43 @@ function write(doc) {
 }
 
 // Always re-read before changing so two processes never clobber each other.
+// One writer at a time across processes (the app and Claude's tool server), via a
+// lock file next to tasks.json. A lock older than LOCK_STALE_MS was left by a
+// process that crashed mid-save, so it's cleared.
+const LOCK_STALE_MS = 5000;
+const LOCK_WAIT_MS = 3000;
+
+function lock() {
+  const file = `${dataFile()}.lock`;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    try {
+      fs.closeSync(fs.openSync(file, 'wx'));
+      return file;
+    } catch (e) {
+      if (e.code !== 'EEXIST' && e.code !== 'EPERM') throw e;
+    }
+    try {
+      if (Date.now() - fs.statSync(file).mtimeMs > LOCK_STALE_MS) { fs.unlinkSync(file); continue; }
+    } catch (_) { continue; } // released while we looked
+    if (Date.now() > deadline) throw new Error('Slate is busy saving. Try again in a moment.');
+    sleep(5 + Math.random() * 10);
+  }
+}
+
+// Read, change and save under the lock, so concurrent changes never overwrite each other.
 function mutate(fn) {
-  backupIfStale();
-  const doc = read();
-  const result = fn(doc);
-  write(doc);
-  return result;
+  const held = lock();
+  try {
+    backupIfStale();
+    const doc = read();
+    const result = fn(doc);
+    write(doc);
+    return result;
+  } finally {
+    try { fs.unlinkSync(held); } catch (_) {}
+  }
 }
 
 function newId(existing) {

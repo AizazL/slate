@@ -203,15 +203,10 @@ function claudeStatus() {
 }
 
 // ---- Updates --------------------------------------------------------------
-// Installed (NSIS) builds update themselves from GitHub Releases. The zip build
-// can't self-update, so it only reports that a newer version exists.
+// The installed app updates itself from GitHub Releases (latest.yml), downloading in
+// the background and installing on restart or quit.
 const update = { status: 'idle', version: null, message: '' };
 let autoUpdater = null;
-
-function canSelfUpdate() {
-  if (!app.isPackaged || process.platform !== 'win32') return false;
-  return fs.readdirSync(path.dirname(process.execPath)).some((f) => /^Uninstall .*\.exe$/i.test(f));
-}
 
 function setUpdate(patch) {
   Object.assign(update, patch);
@@ -225,12 +220,11 @@ function initUpdater() {
   } catch (e) {
     return;
   }
-  const self = canSelfUpdate();
-  autoUpdater.autoDownload = self;
-  autoUpdater.autoInstallOnAppQuit = self;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on('checking-for-update', () => setUpdate({ status: 'checking', message: '' }));
   autoUpdater.on('update-not-available', () => setUpdate({ status: 'current', message: '' }));
-  autoUpdater.on('update-available', (info) => setUpdate({ status: self ? 'downloading' : 'available', version: info.version }));
+  autoUpdater.on('update-available', (info) => setUpdate({ status: 'downloading', version: info.version }));
   autoUpdater.on('download-progress', (p) => setUpdate({ status: 'downloading', message: `${Math.round(p.percent)}%` }));
   autoUpdater.on('update-downloaded', (info) => setUpdate({ status: 'ready', version: info.version, message: '' }));
   autoUpdater.on('error', (err) => setUpdate({ status: 'error', message: (err && err.message ? err.message : String(err)).split('\n')[0] }));
@@ -497,7 +491,6 @@ handle('update:check', () => {
   autoUpdater.checkForUpdates().catch(() => {});
   return update;
 });
-handle('update:download', () => { shell.openExternal('https://github.com/AizazL/slate/releases/latest'); return true; });
 handle('quickadd:close', () => { hideQuickAdd(); return true; });
 
 // ---- Lifecycle ------------------------------------------------------------

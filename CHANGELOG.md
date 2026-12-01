@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- **Edit tasks in place.** Opening a task now makes its title editable right where it is, instead of showing it a second time in a box below. Press Enter to save, and click anywhere outside the task (or press Esc) to close it.
+- **No more lost changes when Slate and Claude save at the same moment.** Saves now take turns, so simultaneous changes can't overwrite each other.
+- **Up-to-date and secure.** Slate now runs on Electron 45 (from 38, which no longer received security fixes), and dependency updates are tracked automatically.
+- The zip download is gone: the installer is the only download, since it's the version that updates itself and shows reminder notifications.
+
 ## 1.3.4
 
 - **Tasks stay put while you edit them.** Changing a task's priority or reminder no longer moves it while its editor is open. When you close the editor (click the task, press Esc, or open another one), the list re-sorts and the task slides to its new place. Changes Claude makes while you're editing wait the same way.

@@ -62,7 +62,7 @@ async function act(fn) {
 // on Windows; they must not hold up the redraw, or the click seems to do nothing.
 function editorFocused() {
   const a = document.activeElement;
-  return !!(a && a.matches && a.matches('.editor input, .editor textarea'));
+  return !!(a && a.matches && a.matches('.ed-title, .ed-notes'));
 }
 
 function render() {
@@ -82,12 +82,18 @@ function render() {
   $('#list').innerHTML = ordered.map((t) => itemHTML(t)).join('');
   $('#doneList').innerHTML = done.map((t) => itemHTML(t, true)).join('');
   slideMoved(before, ordered);
+  document.querySelectorAll('.ed-title').forEach(fitHeight);
   $('#empty').hidden = open.length > 0;
   $('#doneSection').hidden = done.length === 0;
   $('#doneSection').classList.toggle('open', state.doneOpen);
   $('#doneCount').textContent = done.length;
 
   state.tasks.forEach((t) => state.seen.add(t.id));
+}
+
+function fitHeight(el) {
+  el.style.height = 'auto';
+  el.style.height = `${el.scrollHeight}px`;
 }
 
 // While a task's editor is open the list keeps the order it had when the editor
@@ -145,14 +151,18 @@ function itemHTML(t, isDone = false) {
     meta += `<span class="when ${cls}">${BELL}${esc(fmtWhen(t.remindAt))}</span>`;
   }
   if (t.notes && !expanded) meta += `<span class="note">${esc(t.notes.split('\n')[0])}</span>`;
+  // Open tasks are edited in place: the title itself becomes the text field.
+  const title = expanded
+    ? `<textarea class="title ed-title" rows="1" maxlength="300" aria-label="Task title">${esc(t.title)}</textarea>`
+    : `<div class="title">${esc(t.title)}</div>`;
 
   return `<li class="${classes.join(' ')}" data-id="${t.id}" data-p="${t.priority}">
     <div class="item-inner">
       <div class="row">
         <button class="check" data-action="toggle" aria-label="${isDone ? 'Mark not done' : 'Mark done'}">${CHECK}</button>
         <div class="body" data-action="expand">
-          <div class="title">${esc(t.title)}</div>
-          <div class="meta">${meta}</div>
+          ${title}
+          ${expanded ? '' : `<div class="meta">${meta}</div>`}
         </div>
       </div>
       ${expanded ? editorHTML(t) : ''}
@@ -164,7 +174,6 @@ function editorHTML(t) {
   const seg = PRI.map((p) => `<button data-action="set-priority" data-value="${p.key}" class="${t.priority === p.key ? 'on' : ''}">${p.key !== 'none' ? `<span class="dot ${p.key}"></span>` : ''}${p.label}</button>`).join('');
   const remindLabel = t.remindAt ? esc(fmtWhen(t.remindAt)) : 'Remind me';
   return `<div class="editor">
-    <input class="ed-title" value="${esc(t.title)}" maxlength="300" />
     <textarea class="ed-notes" placeholder="Notes" rows="2">${esc(t.notes || '')}</textarea>
     <div class="editor-row"><div class="seg">${seg}</div></div>
     <div class="editor-row">
@@ -348,13 +357,14 @@ async function saveEditor(li) {
   const patch = {};
   if (title && title !== task.title) patch.title = title;
   if (notes !== (task.notes || '')) patch.notes = notes;
-  if (Object.keys(patch).length) {
-    try { Object.assign(task, await slate.update(id, patch)); } catch (e) { showToast(e.message); }
-  }
+  if (!Object.keys(patch).length) return false;
+  try { Object.assign(task, await slate.update(id, patch)); } catch (e) { showToast(e.message); }
+  return true;
 }
 
 // ---------- Events ----------
 function onListClick(e) {
+  if (e.target.matches('textarea, input')) return; // typing, not toggling
   const el = e.target.closest('[data-action]');
   if (!el) return;
   const li = el.closest('.item');
@@ -421,11 +431,12 @@ function wire() {
   $('#list').addEventListener('focusout', (e) => {
     const li = e.target.closest('.item');
     if (li && e.target.matches('.ed-title, .ed-notes')) {
-      saveEditor(li).then(() => {
-        if (state.pendingRender && !editorFocused()) render();
+      saveEditor(li).then((changed) => {
+        if ((changed || state.pendingRender) && !editorFocused()) render();
       });
     }
   });
+  $('#list').addEventListener('input', (e) => { if (e.target.matches('.ed-title')) fitHeight(e.target); });
   $('#list').addEventListener('keydown', (e) => {
     if (e.target.matches('.ed-title') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
     if (e.target.matches('.ed-title, .ed-notes') && e.key === 'Escape') {
@@ -440,6 +451,14 @@ function wire() {
     const done = state.tasks.filter((t) => t.done);
     await act(() => slate.clearCompleted());
     showToast(`Cleared ${done.length}`, () => slate.revert({ put: done }));
+  });
+
+  // Clicking anywhere outside the open task closes it (and re-sorts the list).
+  document.addEventListener('mousedown', (e) => {
+    if (!state.expandedId) return;
+    if (e.target.closest('.item.expanded, .popover, .toast, .sheet, .scrim, #list .item')) return;
+    state.expandedId = null;
+    render(); // waits until the title/notes field has saved, if one was focused
   });
 
   // Close popovers on outside click
@@ -473,9 +492,8 @@ function renderUpdate(s) {
   updateState = s || updateState;
   const { status, version, message } = updateState;
   const pill = $('#updatePill');
-  pill.hidden = !(status === 'ready' || status === 'available');
-  $('#updatePillText').textContent = status === 'ready' ? `v${version} ready` : `v${version} available`;
-  pill.querySelector('.update-cta').textContent = status === 'ready' ? 'Restart' : 'Get it';
+  pill.hidden = status !== 'ready';
+  $('#updatePillText').textContent = `v${version} ready`;
 
   const text = {
     idle: 'Updates install automatically.',
@@ -483,17 +501,15 @@ function renderUpdate(s) {
     current: 'You’re up to date.',
     downloading: `Downloading v${version || ''}${message ? ` · ${message}` : ''}`,
     ready: `v${version} is ready. Restart to finish.`,
-    available: `v${version} is out. Download the installer to get automatic updates.`,
     error: message ? `Couldn’t check: ${message}` : 'Couldn’t check for updates.',
   }[status] || '';
   $('#updateStatus').textContent = text;
   const btn = $('#updateBtn');
-  btn.textContent = status === 'ready' ? 'Restart now' : status === 'available' ? 'Download' : 'Check for updates';
+  btn.textContent = status === 'ready' ? 'Restart now' : 'Check for updates';
   btn.disabled = status === 'checking' || status === 'downloading';
 }
 async function onUpdateAction() {
   if (updateState.status === 'ready') return slate.installUpdate();
-  if (updateState.status === 'available') return slate.openDownload();
   renderUpdate(await slate.checkUpdate());
 }
 

@@ -3,7 +3,7 @@
 # - Every push and pull request: install, run tests, build the Windows app.
 # - Push to main with a version in package.json that hasn't been released yet:
 #   after the built app passes scripts/check-build.js, publish GitHub Release
-#   v<version> (installer, latest.yml, blockmap, zip).
+#   v<version> (installer, latest.yml, blockmap).
 #   Every installed copy of Slate picks it up and updates itself.
 #
 # To ship: bump "version" in package.json and push to main. Nothing else.
@@ -80,7 +80,6 @@ jobs:
             "dist/Slate-Setup-$version.exe" \
             "dist/Slate-Setup-$version.exe.blockmap" \
             dist/latest.yml \
-            "dist/Slate-$version-win.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Slate $version" --notes "$notes"
 
@@ -91,4 +90,3 @@ jobs:
             dist/*.exe
             dist/*.blockmap
             dist/latest.yml
-            dist/*.zip

@@ -25,7 +25,6 @@ contextBridge.exposeInMainWorld('slate', {
   getUpdate: () => call('update:get'),
   checkUpdate: () => call('update:check'),
   installUpdate: () => call('update:install'),
-  openDownload: () => call('update:download'),
   closeQuickAdd: () => call('quickadd:close'),
   onChange: on('tasks:changed'),
   onExternal: on('tasks:external'),

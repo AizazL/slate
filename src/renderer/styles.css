@@ -161,6 +161,14 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .list-done .item .tick { stroke: var(--muted); }
 
 .body { flex: 1; min-width: 0; cursor: pointer; }
+/* The open task's title, editable in place: looks like the title, plus a caret. */
+.title.ed-title {
+  display: block; width: 100%; margin: 0; padding: 0 0 2px; border: 0; outline: 0; resize: none; overflow: hidden;
+  background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 500; letter-spacing: -.01em; line-height: 1.45;
+  cursor: text; user-select: text; box-shadow: inset 0 -1px 0 transparent; transition: box-shadow .15s;
+}
+.title.ed-title:hover { box-shadow: inset 0 -1px 0 var(--surface-3); }
+.title.ed-title:focus { box-shadow: inset 0 -1px 0 #4a4a52; }
 .title {
   font-size: 15px; font-weight: 500; letter-spacing: -.01em;
   word-wrap: break-word;
@@ -180,7 +188,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 
 /* ---------- Inline editor ---------- */
 .editor {
-  background: var(--surface); margin: 0 -12px 8px; padding: 2px 12px 14px 48px;
+  background: var(--surface); margin: 0 -12px 8px; padding: 0 12px 14px 48px;
   border-radius: 0 0 12px 12px;
   display: grid; gap: 12px;
 }

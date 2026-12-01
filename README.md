@@ -14,10 +14,7 @@ Everything is stored locally in `%APPDATA%\Slate\tasks.json`, with a daily backu
 
 ## Install
 
-Download the latest build from [Releases](../../releases):
-
-- `Slate-Setup-x.y.z.exe`: one-click installer (recommended, updates itself)
-- `Slate-x.y.z-win.zip`: unzip anywhere and run `Slate.exe` (no automatic updates)
+Download `Slate-Setup-x.y.z.exe` from [Releases](../../releases) and run it. Slate installs for your user account (no admin needed) and updates itself from then on.
 
 Windows SmartScreen may warn the first time, because the app isn't code-signed. Click **More info → Run anyway**.
 
@@ -65,7 +62,7 @@ npm run dist              # build the Windows installer (run on Windows)
 
 Bump `version` in `package.json`, add a `## <version>` section to `CHANGELOG.md`, and push to `main`. That's it.
 
-Every push runs the tests and builds the app on Windows (GitHub Actions). When `main` has a version that hasn't been released yet, the workflow also publishes GitHub Release `v<version>` with the installer, `latest.yml`, the blockmap, the zip and auto-generated notes. Every installed copy of Slate picks it up and updates itself. If the tests fail, nothing ships.
+Every push runs the tests and builds the app on Windows (GitHub Actions). When `main` has a version that hasn't been released yet, the workflow also publishes GitHub Release `v<version>` with the installer, `latest.yml`, the blockmap and auto-generated notes. Every installed copy of Slate picks it up and updates itself. If the tests fail, nothing ships.
 
 Project layout:
 
