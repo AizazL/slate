@@ -18,6 +18,7 @@ const state = {
   completing: new Set(),
   seen: new Set(),
   composer: { priority: 'none', remindAt: null, parsed: null, dismissedPhrase: null },
+  frozen: null, // { id, order } while an editor is open
   pendingRender: false,
 };
 
@@ -76,14 +77,56 @@ function render() {
   const remaining = open.filter((t) => !state.completing.has(t.id)).length;
   $('#count').textContent = remaining;
 
-  $('#list').innerHTML = open.map((t) => itemHTML(t)).join('');
+  const ordered = displayOrder(open);
+  const before = positions();
+  $('#list').innerHTML = ordered.map((t) => itemHTML(t)).join('');
   $('#doneList').innerHTML = done.map((t) => itemHTML(t, true)).join('');
+  slideMoved(before, ordered);
   $('#empty').hidden = open.length > 0;
   $('#doneSection').hidden = done.length === 0;
   $('#doneSection').classList.toggle('open', state.doneOpen);
   $('#doneCount').textContent = done.length;
 
   state.tasks.forEach((t) => state.seen.add(t.id));
+}
+
+// While a task's editor is open the list keeps the order it had when the editor
+// opened, so the task you're editing never jumps away (e.g. after a priority change,
+// or when Claude edits the list). Closing the editor re-sorts.
+function displayOrder(open) {
+  if (!state.expandedId) { state.frozen = null; return open; }
+  if (!state.frozen || state.frozen.id !== state.expandedId) {
+    state.frozen = { id: state.expandedId, order: open.map((t) => t.id) };
+  }
+  const byId = new Map(open.map((t) => [t.id, t]));
+  const result = state.frozen.order.filter((id) => byId.has(id)).map((id) => byId.get(id));
+  // Tasks added while editing go where sorting would put them.
+  open.forEach((t, i) => { if (!state.frozen.order.includes(t.id)) result.splice(Math.min(i, result.length), 0, t); });
+  state.frozen.order = result.map((t) => t.id);
+  return result;
+}
+
+// Remember where each task is on screen...
+function positions() {
+  const map = new Map();
+  document.querySelectorAll('#list .item').forEach((li) => map.set(li.dataset.id, li.getBoundingClientRect().top));
+  return map;
+}
+
+// ...and when the order changed, slide moved tasks from their old spot to the new one.
+let lastOrder = [];
+function slideMoved(before, ordered) {
+  const order = ordered.map((t) => t.id);
+  const common = order.filter((id) => lastOrder.includes(id));
+  const reordered = common.join() !== lastOrder.filter((id) => order.includes(id)).join();
+  lastOrder = order;
+  if (!reordered || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('#list .item').forEach((li) => {
+    if (!before.has(li.dataset.id)) return;
+    const dy = before.get(li.dataset.id) - li.getBoundingClientRect().top;
+    if (Math.abs(dy) < 1) return;
+    li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  });
 }
 
 function itemHTML(t, isDone = false) {
