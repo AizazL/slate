@@ -10,6 +10,7 @@ app.setName('Slate');
 const store = require('../shared/store');
 const { parseTask, parseWhen } = require('../shared/parse');
 const reminders = require('../shared/reminders');
+const lists = require('../shared/lists');
 
 const PROTOCOL = 'slate';
 const QUICK_ADD_SHORTCUT = 'Control+Shift+Space';
@@ -273,56 +274,85 @@ function createTray() {
 }
 
 // ---- Data sync and "what did Claude change" -------------------------------
-// We keep a snapshot of the list as of our own last write. Anything that changes
-// the file without going through this process is the Claude extension.
+// We keep a snapshot of tasks, lists and items as of our own last write. Anything
+// that changes the file without going through this process is the Claude extension.
 const SIGNIFICANT = ['title', 'notes', 'priority', 'remindAt', 'done'];
-let snapshot = new Map();
+const SIGNIFICANT_ITEM = ['title', 'notes', 'status', 'rating', 'listId'];
+let snapshot = { tasks: new Map(), items: new Map(), lists: '' };
 let pendingBase = null;
 let settleTimer = null;
 let lastExternal = null;
 
-function takeSnapshot(tasks = store.list()) {
-  snapshot = new Map(tasks.map((t) => [t.id, t]));
-  scheduleNextReminder(tasks);
-  return tasks;
+// Everything the window shows.
+function data() {
+  return { tasks: store.list(), lists: lists.lists(), items: lists.items() };
+}
+
+const listShape = (ls) => JSON.stringify(ls.map((l) => [l.id, l.name]));
+
+function takeSnapshot(d = data()) {
+  snapshot = {
+    tasks: new Map(d.tasks.map((t) => [t.id, t])),
+    items: new Map(d.items.map((i) => [i.id, i])),
+    lists: listShape(d.lists),
+  };
+  scheduleNextReminder(d.tasks);
+  return d;
 }
 
 // Every write this app makes goes through here, so it never looks like Claude's.
 function own(fn) {
+  // Settle any change still waiting first. Otherwise a quick second write (create a
+  // list, then delete it) is compared against a snapshot from before the first one
+  // and looks like Claude's.
+  if (settleTimer) { clearTimeout(settleTimer); settleExternal(); }
   const result = fn();
   takeSnapshot();
   return result;
 }
 
-function diff(before, afterList) {
+const sendData = (d = data()) => send('data:changed', d);
+
+function diffById(before, afterList, fields, doneKey) {
   const after = new Map(afterList.map((t) => [t.id, t]));
   const changes = { added: [], deleted: [], completed: [], reopened: [], edited: [] };
   for (const [id, t] of after) {
     const prev = before.get(id);
     if (!prev) { changes.added.push(t); continue; }
-    const changed = SIGNIFICANT.filter((k) => JSON.stringify(prev[k] ?? null) !== JSON.stringify(t[k] ?? null));
+    const changed = fields.filter((k) => JSON.stringify(prev[k] ?? null) !== JSON.stringify(t[k] ?? null));
     if (!changed.length) continue;
-    if (changed.includes('done') && t.done) changes.completed.push(t);
-    else if (changed.includes('done')) changes.reopened.push(t);
+    const wasDone = doneKey(prev);
+    const isDone = doneKey(t);
+    if (!wasDone && isDone) changes.completed.push(t);
+    else if (wasDone && !isDone) changes.reopened.push(t);
     else changes.edited.push(t);
   }
   for (const [id, t] of before) if (!after.has(id)) changes.deleted.push(t);
   return changes;
 }
 
+const count = (c) => c.added.length + c.deleted.length + c.completed.length + c.reopened.length + c.edited.length;
 const quote = (t) => `“${t.title.length > 38 ? `${t.title.slice(0, 36)}…` : t.title}”`;
 
-function describe(c) {
+function describeTasks(c) {
   const groups = [
     ['added', c.added], ['crossed off', c.completed], ['deleted', c.deleted], ['reopened', c.reopened], ['updated', c.edited],
   ].filter(([, list]) => list.length);
-  const total = groups.reduce((n, [, l]) => n + l.length, 0);
-  if (!total) return null;
-  if (groups.length === 1) {
-    const [verb, list] = groups[0];
-    return list.length === 1 ? `Claude ${verb} ${quote(list[0])}` : `Claude ${verb} ${list.length} tasks`;
-  }
-  return `Claude made ${total} changes`;
+  if (groups.length !== 1) return null;
+  const [verb, list] = groups[0];
+  return list.length === 1 ? `Claude ${verb} ${quote(list[0])}` : `Claude ${verb} ${list.length} tasks`;
+}
+
+function describeItems(c, listNames) {
+  const groups = [
+    ['added', c.added], ['finished', c.completed], ['removed', c.deleted], ['reopened', c.reopened], ['updated', c.edited],
+  ].filter(([, list]) => list.length);
+  if (groups.length !== 1) return null;
+  const [verb, list] = groups[0];
+  if (list.length > 1) return `Claude ${verb} ${list.length} items`;
+  const where = listNames.get(list[0].listId);
+  const prep = verb === 'added' ? 'to' : verb === 'removed' ? 'from' : 'in';
+  return `Claude ${verb} ${quote(list[0])}${where ? ` ${prep} ${where}` : ''}`;
 }
 
 function settleExternal() {
@@ -334,20 +364,33 @@ function settleExternal() {
   if (recovery) send('notice', recoveryMessage(recovery));
 
   // Our own writes already updated the snapshot, so they show up here as no change.
-  const changes = diff(base, now);
-  const message = describe(changes);
-  if (!message && !recovery) return;
-  send('tasks:changed', now);
-  if (!message) return;
-  lastExternal = {
+  const taskChanges = diffById(base.tasks, now.tasks, SIGNIFICANT, (t) => t.done);
+  const itemChanges = diffById(base.items, now.items, SIGNIFICANT_ITEM, (i) => lists.isDone(i.status));
+  const listsChanged = base.lists !== listShape(now.lists);
+  const nTasks = count(taskChanges);
+  const nItems = count(itemChanges);
+  if (!nTasks && !nItems && !listsChanged && !recovery) return;
+  sendData(now);
+  if (!nTasks && !nItems && !listsChanged) return;
+
+  const listNames = new Map(now.lists.map((l) => [l.id, l.name]));
+  const message = listsChanged && !nTasks && !nItems ? 'Claude updated your lists'
+    : !nItems ? describeTasks(taskChanges) || `Claude made ${nTasks} changes`
+    : !nTasks && !listsChanged ? describeItems(itemChanges, listNames) || `Claude made ${nItems} changes`
+    : `Claude made ${nTasks + nItems} changes`;
+
+  // Undo restores tasks and items; changes to the lists themselves aren't undoable here.
+  const revertOf = (c, baseMap) => ({
+    remove: c.added.map((x) => x.id),
+    put: [...c.deleted, ...c.completed, ...c.reopened, ...c.edited].map((x) => baseMap.get(x.id)),
+  });
+  lastExternal = listsChanged ? null : {
     token: Date.now(),
-    revert: {
-      remove: changes.added.map((t) => t.id),
-      put: [...changes.deleted, ...changes.completed, ...changes.reopened, ...changes.edited].map((t) => base.get(t.id)),
-    },
+    tasks: revertOf(taskChanges, base.tasks),
+    items: revertOf(itemChanges, base.items),
   };
-  const highlight = [...changes.added, ...changes.completed, ...changes.reopened, ...changes.edited].map((t) => t.id);
-  send('tasks:external', { message, token: lastExternal.token, highlight });
+  const highlight = [taskChanges, itemChanges].flatMap((c) => [...c.added, ...c.completed, ...c.reopened, ...c.edited]).map((x) => x.id);
+  send('data:external', { message, token: lastExternal && lastExternal.token, highlight });
 }
 
 function onFileChanged() {
@@ -359,10 +402,10 @@ function onFileChanged() {
 
 function undoExternal(token) {
   if (!lastExternal || lastExternal.token !== token) throw new Error('Nothing to undo.');
-  const { revert } = lastExternal;
+  const { tasks, items } = lastExternal;
   lastExternal = null;
-  own(() => store.revert(revert));
-  send('tasks:changed', store.list());
+  own(() => { store.revert(tasks, 'tasks'); store.revert(items, 'items'); });
+  sendData();
   return true;
 }
 
@@ -449,7 +492,7 @@ function checkReminders() {
 // Fire exactly when the next reminder is due; the 15s check is a safety net
 // (e.g. after the PC wakes from sleep).
 let reminderTimer = null;
-function scheduleNextReminder(tasks = [...snapshot.values()]) {
+function scheduleNextReminder(tasks = [...snapshot.tasks.values()]) {
   clearTimeout(reminderTimer);
   const delay = reminders.nextDelay(tasks);
   if (delay !== null) reminderTimer = setTimeout(checkReminders, Math.min(delay + 50, 2 ** 31 - 1));
@@ -475,7 +518,7 @@ function handleUrl(raw) {
   } catch (_) {
     showWindow();
   }
-  send('tasks:changed', store.list());
+  sendData();
   return true;
 }
 
@@ -500,15 +543,36 @@ function handle(channel, fn) {
   });
 }
 
-handle('tasks:list', () => store.list());
+handle('data:get', () => data());
 handle('tasks:add', (t) => own(() => store.add(t)));
 handle('tasks:update', (id, patch) => own(() => store.update(id, patch)));
 handle('tasks:remove', (id) => own(() => store.remove(id)));
 handle('tasks:revert', (changes) => own(() => store.revert(changes)));
 handle('tasks:clearCompleted', () => own(() => store.clearCompleted()));
-handle('tasks:parse', (text) => parseTask(text));
+// Reads typed text; "#watch" routes it to a list, and flags if it's already on one.
+handle('tasks:parse', (text) => {
+  const parsed = parseTask(text, new Date(), { lists: lists.lists() });
+  if (parsed.list) {
+    const dup = lists.findDuplicate(parsed.title);
+    if (dup) parsed.duplicate = { listName: dup.listName, status: dup.item.status, rating: dup.item.rating };
+  }
+  return parsed;
+});
 handle('tasks:parseWhen', (text) => parseWhen(text));
 handle('tasks:undoExternal', (token) => undoExternal(token));
+handle('lists:create', (name) => own(() => lists.createList(name)));
+handle('lists:rename', (id, name) => own(() => lists.renameList(id, name)));
+handle('lists:move', (id, delta) => own(() => lists.moveList(id, delta)));
+handle('lists:delete', (id) => own(() => lists.deleteList(id)));
+handle('lists:restore', (saved) => own(() => lists.restoreList(saved)));
+handle('items:add', (item) => own(() => lists.addItem(item)));
+handle('items:update', (id, patch) => own(() => lists.updateItem(id, patch)));
+handle('items:remove', (id) => own(() => lists.removeItem(id)));
+handle('items:revert', (changes) => own(() => store.revert(changes, 'items')));
+handle('items:duplicate', (title) => {
+  const dup = lists.findDuplicate(title);
+  return dup ? { listName: dup.listName, status: dup.item.status, rating: dup.item.rating } : null;
+});
 handle('settings:get', () => ({
   openAtLogin: loginItemEnabled(),
   shortcut: shortcutRegistered ? 'Ctrl+Shift+Space' : null,
@@ -567,6 +631,6 @@ app.whenReady().then(() => {
 
   checkReminders();
   setInterval(checkReminders, 15000);
-  setInterval(() => { if (own(() => store.pruneCompleted(30))) send('tasks:changed', store.list()); }, 24 * 60 * 60 * 1000);
+  setInterval(() => { if (own(() => store.pruneCompleted(30))) sendData(); }, 24 * 60 * 60 * 1000);
   initUpdater();
 });
