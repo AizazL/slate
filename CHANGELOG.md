@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0
+
+- **Lists.** A new **Lists** tab, next to To do, for things to watch, play and read (or any list you make). Items go from *Want* to *In progress* to *Finished*. When you finish one, Slate asks how it was (*Loved*, *Liked*, *Not for me*), and you can add notes like who recommended it.
+- **Add to a list from anywhere.** Type `#watch`, `#play` or `#read` (or any list name, even partly) in the add box or the Ctrl+Shift+Space box: "Arcane #watch" goes to Watch instead of your to-dos. If it's already on a list, Slate says so before adding it again.
+- **Make your own lists.** Create, rename, reorder and delete lists, with Undo.
+- **Claude knows your lists too.** Ask "what's on my watch list?", "add Hades to play", or "I finished Shogun, loved it".
+- Fixed: two quick changes in a row (like making a list and then deleting it) could be mistaken for a change made by Claude.
+
 ## 1.5.0
 
 - **No more pile of reminders at startup.** Reminders that came due while your PC was asleep or Slate was closed now arrive as one notification ("3 reminders while you were away") instead of one each. Reminders that are on time still show individually.

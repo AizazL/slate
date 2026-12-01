@@ -15,7 +15,7 @@ try { store = require('./store'); lists = require('./lists'); } catch (_) {
   lists = require('../shared/lists');
 }
 
-const SERVER_INFO = { name: 'slate', version: '1.5.0' };
+const SERVER_INFO = { name: 'slate', version: '1.6.0' };
 const PRIORITY_ENUM = store.PRIORITIES;
 
 // Lets the app show "Connected": written each time Claude starts the server.
