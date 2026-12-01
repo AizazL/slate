@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('slate', {
   revert: (changes) => call('tasks:revert', changes),
   clearCompleted: () => call('tasks:clearCompleted'),
   parse: (text) => call('tasks:parse', text),
+  parseWhen: (text) => call('tasks:parseWhen', text),
   undoExternal: (token) => call('tasks:undoExternal', token),
   getSettings: () => call('settings:get'),
   setOpenAtLogin: (on) => call('settings:setOpenAtLogin', on),

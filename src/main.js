@@ -8,11 +8,11 @@ const fs = require('fs');
 
 app.setName('Slate');
 const store = require('../shared/store');
-const { parseTask } = require('../shared/parse');
+const { parseTask, parseWhen } = require('../shared/parse');
+const reminders = require('../shared/reminders');
 
 const PROTOCOL = 'slate';
 const QUICK_ADD_SHORTCUT = 'Control+Shift+Space';
-const SNOOZE_MINUTES = 10;
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -260,7 +260,7 @@ function buildTrayMenu() {
     { type: 'separator' },
     { label: 'Start with Windows', type: 'checkbox', checked: loginItemEnabled(), click: (i) => { setLoginItem(i.checked); } },
     { type: 'separator' },
-    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
+    { label: 'Quit (pauses reminders)', click: () => { quitting = true; app.quit(); } },
   ]);
 }
 
@@ -283,6 +283,7 @@ let lastExternal = null;
 
 function takeSnapshot(tasks = store.list()) {
   snapshot = new Map(tasks.map((t) => [t.id, t]));
+  scheduleNextReminder(tasks);
   return tasks;
 }
 
@@ -386,38 +387,75 @@ function xml(s) {
 }
 
 function toastXml(t) {
-  const url = (action) => xml(`${PROTOCOL}://${action}?id=${encodeURIComponent(t.id)}`);
-  const body = t.notes || (t.priority === 'high' ? 'High priority' : 'Reminder');
+  const url = (action, extra = '') => xml(`${PROTOCOL}://${action}?id=${encodeURIComponent(t.id)}${extra}`);
+  const notes = t.notes ? `<text>${xml(t.notes)}</text>` : '';
   return `<toast launch="${url('open')}" activationType="protocol" scenario="reminder">
-  <visual><binding template="ToastGeneric"><text>${xml(t.title)}</text><text>${xml(body)}</text></binding></visual>
+  <visual><binding template="ToastGeneric"><text>${xml(t.title)}</text>${notes}</binding></visual>
   <actions>
-    <action content="Snooze ${SNOOZE_MINUTES} min" arguments="${url('snooze')}" activationType="protocol"/>
+    <action content="10 min" arguments="${url('snooze', '&for=10')}" activationType="protocol"/>
+    <action content="1 hour" arguments="${url('snooze', '&for=60')}" activationType="protocol"/>
+    <action content="Tomorrow" arguments="${url('snooze', '&for=tomorrow')}" activationType="protocol"/>
     <action content="Done" arguments="${url('done')}" activationType="protocol"/>
   </actions>
 </toast>`;
 }
 
-function notify(t) {
+// Several at once, or ones missed while the PC was asleep or Slate was closed:
+// one quiet notification instead of a stack of pop-ups that each need dismissing.
+function groupToastXml({ tasks, missed }) {
+  const head = missed
+    ? `${tasks.length} reminder${tasks.length === 1 ? '' : 's'} while you were away`
+    : `${tasks.length} reminders`;
+  const names = tasks.slice(0, 3).map((t) => t.title).join(' · ') + (tasks.length > 3 ? ` · +${tasks.length - 3} more` : '');
+  return `<toast launch="${xml(`${PROTOCOL}://open`)}" activationType="protocol">
+  <visual><binding template="ToastGeneric"><text>${xml(head)}</text><text>${xml(names)}</text></binding></visual>
+</toast>`;
+}
+
+function show(options, onClick) {
   if (!Notification.isSupported()) return;
-  const n = process.platform === 'win32'
-    ? new Notification({ toastXml: toastXml(t) })
-    : new Notification({ title: t.title, body: t.notes || 'Reminder', icon: asset('icon.png') });
-  n.on('click', () => { focusTask(t.id); shownNotifications.delete(n); });
+  const n = new Notification(options);
+  n.on('click', () => { onClick(); shownNotifications.delete(n); });
   n.on('close', () => shownNotifications.delete(n));
   shownNotifications.add(n);
   n.show();
 }
 
-function checkReminders() {
-  const now = Date.now();
-  const due = store.list({ includeCompleted: false }).filter((t) => t.remindAt && !t.reminded && new Date(t.remindAt).getTime() <= now);
-  for (const t of due) {
-    try { own(() => store.update(t.id, { reminded: true })); } catch (_) { continue; }
-    notify(t);
-  }
+function notify(t) {
+  show(process.platform === 'win32'
+    ? { toastXml: toastXml(t) }
+    : { title: t.title, body: t.notes || '', icon: asset('icon.png') }, () => focusTask(t.id));
 }
 
-// slate://open?id=…  slate://snooze?id=…  slate://done?id=…  (from notification buttons)
+function notifyGroup(group) {
+  show(process.platform === 'win32'
+    ? { toastXml: groupToastXml(group) }
+    : { title: `${group.tasks.length} reminders`, body: group.tasks.map((t) => t.title).join(', '), icon: asset('icon.png') }, showWindow);
+}
+
+function checkReminders() {
+  const { each, group, ids } = reminders.plan(store.list({ includeCompleted: false }));
+  if (!ids.length) return scheduleNextReminder();
+  try {
+    own(() => ids.forEach((id) => store.update(id, { reminded: true })));
+  } catch (_) {
+    return scheduleNextReminder();
+  }
+  each.forEach(notify);
+  if (group) notifyGroup(group);
+  scheduleNextReminder();
+}
+
+// Fire exactly when the next reminder is due; the 15s check is a safety net
+// (e.g. after the PC wakes from sleep).
+let reminderTimer = null;
+function scheduleNextReminder(tasks = [...snapshot.values()]) {
+  clearTimeout(reminderTimer);
+  const delay = reminders.nextDelay(tasks);
+  if (delay !== null) reminderTimer = setTimeout(checkReminders, Math.min(delay + 50, 2 ** 31 - 1));
+}
+
+// slate://open?id=…  slate://snooze?id=…&for=10|60|tomorrow  slate://done?id=…  (notification buttons)
 function handleUrl(raw) {
   let url;
   try { url = new URL(raw); } catch (_) { return false; }
@@ -426,7 +464,7 @@ function handleUrl(raw) {
   const id = url.searchParams.get('id');
   try {
     if (action === 'snooze' && id) {
-      own(() => store.update(id, { remindAt: new Date(Date.now() + SNOOZE_MINUTES * 60000).toISOString() }));
+      own(() => store.update(id, { remindAt: reminders.snoozeUntil(url.searchParams.get('for')).toISOString() }));
     } else if (action === 'done' && id) {
       own(() => store.update(id, { done: true }));
     } else if (id) {
@@ -469,6 +507,7 @@ handle('tasks:remove', (id) => own(() => store.remove(id)));
 handle('tasks:revert', (changes) => own(() => store.revert(changes)));
 handle('tasks:clearCompleted', () => own(() => store.clearCompleted()));
 handle('tasks:parse', (text) => parseTask(text));
+handle('tasks:parseWhen', (text) => parseWhen(text));
 handle('tasks:undoExternal', (token) => undoExternal(token));
 handle('settings:get', () => ({
   openAtLogin: loginItemEnabled(),
