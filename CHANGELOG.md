@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+- **No more pile of reminders at startup.** Reminders that came due while your PC was asleep or Slate was closed now arrive as one notification ("3 reminders while you were away") instead of one each. Reminders that are on time still show individually.
+- **More snooze choices.** Reminders offer *10 min*, *1 hour*, *Tomorrow* (9 AM) and *Done*.
+- **Type a reminder time.** The reminder picker takes typed times like "fri 3pm" or "in 2 hours", with a preview, in place of the date-and-time box.
+- **Clear about when reminders stop.** Settings warns when *Start with Windows* is off, and the tray's Quit says it pauses reminders.
+- Reminders fire on the minute instead of up to 15 seconds late, and the notification no longer adds filler text when a task has no notes.
+
 ## 1.4.0
 
 - **Edit tasks in place.** Opening a task now makes its title editable right where it is, instead of showing it a second time in a box below. Press Enter to save, and click anywhere outside the task (or press Esc) to close it.
