@@ -623,10 +623,10 @@ function renderClaude(c) {
   }
   const waiting = claudeWaiting && claudeState !== 'connected';
   $('#claudeSub').textContent = claudeState === 'connected'
-    ? 'Connected. Ask Claude things like “what’s on my list?” or “remind me to call mom tomorrow at 6”.'
+    ? 'Connected. Ask Claude things like “what’s on my list?” or “add Arcane to my watch list”.'
     : waiting
       ? 'Three steps, one time only:'
-      : 'Lets Claude Desktop see and update your list. It takes three quick steps, once.';
+      : 'Lets Claude Desktop see and update your tasks and lists. It takes three quick steps, once.';
   $('#claudeSteps').hidden = !waiting;
   $('#claudeWaiting').hidden = !waiting;
   $('#installClaude').textContent = claudeState === 'connected' ? 'Show extension file' : waiting ? 'Show the file again' : 'Connect to Claude';

@@ -1,10 +1,11 @@
 'use strict';
 /* global slate, state, $, esc, render, act, showToast, showChoices, closePopovers, placePopover, flash, fitHeight,
-   displayOrder, positions, slideMoved, editorFocused, CHECK */
+   displayOrder, positions, slideMoved, editorFocused, fmtDay */
 // Lists: things to watch, play, read (and any list you make). Loaded before app.js;
 // everything here runs after app.js has set up the shared helpers.
 
 const KIND_LABEL = { watch: 'to watch', play: 'to play', read: 'to read' };
+const KIND_DOING = { watch: 'Watching', play: 'Playing', read: 'Reading' };
 const STATUS = [
   { key: 'want', label: 'Want' },
   { key: 'progress', label: 'In progress' },
@@ -37,8 +38,11 @@ function renderListsIndex() {
     const name = state.renaming === l.id
       ? `<input class="lname-input" value="${esc(l.name)}" maxlength="40" aria-label="List name" />`
       : `<span class="lname">${esc(l.name)}</span>`;
+    // What you're in the middle of, so the index answers "what was I watching?"
+    const doing = state.items.filter((i) => i.listId === l.id && i.status === 'progress').map((i) => i.title);
+    const sub = doing.length ? `<span class="lsub">${KIND_DOING[l.kind] || 'In progress'}: ${esc(doing.join(', '))}</span>` : '';
     return `<li class="lrow" data-id="${l.id}">
-      <div class="lopen" data-action="open">${name}<span class="lcount">${l.open || ''}</span></div>
+      <div class="lopen" data-action="open"><span class="lmain">${name}${sub}</span><span class="lcount">${l.open || ''}</span></div>
       <button class="icon-btn lmore" data-action="list-menu" aria-label="List options"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
     </li>`;
   }).join('');
@@ -119,7 +123,10 @@ function renderListView() {
   document.querySelectorAll('#viewList .ed-title').forEach(fitHeight);
 
   $('#itemEmpty').hidden = open.length > 0;
+  // Empty: point at the shortcut that adds here from anywhere.
+  const tag = `#${list.name.toLowerCase().replace(/\s+/g, '-')}`;
   $('#itemEmptyText').textContent = done.length ? `Nothing left ${listsLabel(list).startsWith('to ') ? listsLabel(list) : 'on this list'}.` : 'Nothing here yet.';
+  $('#itemEmptyHint').textContent = `Type “${tag}” after anything in To do to add it here.`;
   $('#finishedSection').hidden = done.length === 0;
   $('#finishedSection').classList.toggle('open', !!state.finishedOpen);
   $('#finishedCount').textContent = done.length;
@@ -157,14 +164,23 @@ function itemRowHTML(i) {
   </li>`;
 }
 
+// "Added Nov 3 · Finished yesterday": a little history, since finished things are kept.
+function itemDates(i) {
+  const parts = [`Added ${fmtDay(i.createdAt)}`];
+  const verb = { progress: 'Started', finished: 'Finished', dropped: 'Stopped' }[i.status];
+  if (verb && i.statusAt) parts.push(`${verb} ${fmtDay(i.statusAt)}`);
+  return parts.join(' · ');
+}
+
 function itemEditorHTML(i) {
   const seg = (items, current, action) => items.map((x) => `<button data-action="${action}" data-value="${x.key}" class="${current === x.key ? 'on' : ''}">${x.label}</button>`).join('');
   return `<div class="editor">
-    <textarea class="ed-notes" placeholder="Notes" rows="2">${esc(i.notes || '')}</textarea>
+    <textarea class="ed-notes" placeholder="Notes, like who recommended it" rows="2">${esc(i.notes || '')}</textarea>
     <div class="editor-row"><div class="seg">${seg(STATUS, i.status, 'set-status')}</div></div>
     ${isDone(i.status) ? `<div class="editor-row"><div class="seg">${seg(RATING, i.rating, 'set-rating')}</div></div>` : ''}
     <div class="editor-row">
       <button class="pill" data-action="move">${esc(listName(i.listId))}<svg viewBox="0 0 24 24" width="12" height="12"><path d="M6 9l6 6 6-6"/></svg></button>
+      <span class="idates">${itemDates(i)}</span>
       <button class="del" data-action="delete-item">Delete</button>
     </div>
   </div>`;
@@ -302,7 +318,7 @@ function onItemClick(e) {
   if (!item) return;
   switch (el.dataset.action) {
     case 'item-toggle':
-      if (isDone(item.status)) act(() => slate.updateItem(item.id, { status: 'want', rating: null }));
+      if (isDone(item.status)) act(() => slate.updateItem(item.id, { status: 'want' }));
       else if (!state.completing.has(item.id)) finishItem(item);
       break;
     case 'item-expand':

@@ -21,6 +21,17 @@ function fmtWhen(iso) {
   return `${d.toLocaleDateString('en-US', opts)}, ${clock(d)}`;
 }
 
+// A day, no time: "Today" · "Yesterday" · "Nov 12" · "Nov 12, 2025"
+function fmtDay(iso) {
+  const d = new Date(iso);
+  const diff = dayDiff(d, new Date());
+  if (diff === 0) return 'today';
+  if (diff === -1) return 'yesterday';
+  const opts = { month: 'short', day: 'numeric' };
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+  return d.toLocaleDateString('en-US', opts);
+}
+
 // Compact form for pills: "Today 6:00 PM" · "Wed 3:00 PM" · "Mon, Dec 7 9:00 AM"
 function shortWhen(value) {
   const d = new Date(value);
