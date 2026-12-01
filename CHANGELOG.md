@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.1
+
+- **See what you're in the middle of.** The Lists page shows what you're currently watching, playing or reading under each list.
+- **A little history.** An open item shows when you added it and when you started or finished it.
+- Unchecking a finished item by accident no longer erases its rating.
+- An empty list tells you how to add to it from the To do box (for example, type `#podcasts`).
+- When Claude adds several things to one list, the notice says which list.
+- The header no longer shifts by a couple of pixels when switching between To do and a list.
+
 ## 1.6.0
 
 - **Lists.** A new **Lists** tab, next to To do, for things to watch, play and read (or any list you make). Items go from *Want* to *In progress* to *Finished*. When you finish one, Slate asks how it was (*Loved*, *Liked*, *Not for me*), and you can add notes like who recommended it.
