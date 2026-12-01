@@ -1,5 +1,5 @@
 'use strict';
-/* global slate, fmtWhen, shortWhen */
+/* global slate, fmtWhen, shortWhen, renderListsIndex, renderListView, wireLists, openList, listsLabel, addItemFlow */
 
 const $ = (s, el = document) => el.querySelector(s);
 const PRI = [
@@ -12,13 +12,18 @@ const BELL = '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h
 const CHECK = '<svg viewBox="0 0 24 24"><circle class="ring" cx="12" cy="12" r="11"/><path class="tick" d="M7.6 12.4l3 3 5.8-6.2"/></svg>';
 
 const state = {
+  view: 'todo', // 'todo' | 'lists' | 'list'
   tasks: [],
+  lists: [],
+  items: [],
+  listId: null, // the open list
   expandedId: null,
+  expandedItem: null,
   doneOpen: false,
   completing: new Set(),
   seen: new Set(),
   composer: { priority: 'none', remindAt: null, parsed: null, dismissedPhrase: null },
-  frozen: null, // { id, order } while an editor is open
+  frozen: {}, // per list on screen: { id, order } while an editor is open
   pendingRender: false,
 };
 
@@ -45,8 +50,13 @@ function quickTimes() {
 
 // ---------- Data ----------
 async function refresh() {
-  state.tasks = await slate.list();
+  setData(await slate.getData());
   render();
+}
+function setData({ tasks, lists, items }) {
+  state.tasks = tasks;
+  state.lists = lists;
+  state.items = items;
 }
 async function act(fn) {
   try { await fn(); } catch (e) { showToast(e.message); }
@@ -59,26 +69,42 @@ async function act(fn) {
 // on Windows; they must not hold up the redraw, or the click seems to do nothing.
 function editorFocused() {
   const a = document.activeElement;
-  return !!(a && a.matches && a.matches('.ed-title, .ed-notes'));
+  return !!(a && a.matches && a.matches('.ed-title, .ed-notes, .lname-input'));
 }
 
 function render() {
   if (editorFocused()) { state.pendingRender = true; return; }
   state.pendingRender = false;
+  if (state.view === 'list' && !state.lists.some((l) => l.id === state.listId)) state.view = 'lists';
 
+  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.view === (state.view === 'todo' ? 'todo' : 'lists')));
+  $('#viewTodo').hidden = state.view !== 'todo';
+  $('#viewLists').hidden = state.view !== 'lists';
+  $('#viewList').hidden = state.view !== 'list';
+  $('#date').hidden = state.view === 'list';
+  $('#backToLists').hidden = state.view !== 'list';
+  $('#date').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+  if (state.view === 'lists') renderListsIndex();
+  else if (state.view === 'list') renderListView();
+  else renderTodo();
+  state.items.forEach((i) => state.seen.add(i.id));
+}
+
+function renderTodo() {
   const open = state.tasks.filter((t) => !t.done);
   const done = state.tasks.filter((t) => t.done);
   if (state.expandedId && !state.tasks.some((t) => t.id === state.expandedId && !t.done)) state.expandedId = null;
 
-  $('#date').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const remaining = open.filter((t) => !state.completing.has(t.id)).length;
   $('#count').textContent = remaining;
+  $('#countLabel').textContent = 'to do';
 
-  const ordered = displayOrder(open);
-  const before = positions();
+  const ordered = displayOrder(open, 'todo', state.expandedId);
+  const before = positions('#list');
   $('#list').innerHTML = ordered.map((t) => itemHTML(t)).join('');
   $('#doneList').innerHTML = done.map((t) => itemHTML(t, true)).join('');
-  slideMoved(before, ordered);
+  slideMoved(before, ordered, 'todo', '#list');
   document.querySelectorAll('.ed-title').forEach(fitHeight);
   $('#empty').hidden = open.length > 0;
   $('#doneSection').hidden = done.length === 0;
@@ -96,35 +122,35 @@ function fitHeight(el) {
 // While a task's editor is open the list keeps the order it had when the editor
 // opened, so the task you're editing never jumps away (e.g. after a priority change,
 // or when Claude edits the list). Closing the editor re-sorts.
-function displayOrder(open) {
-  if (!state.expandedId) { state.frozen = null; return open; }
-  if (!state.frozen || state.frozen.id !== state.expandedId) {
-    state.frozen = { id: state.expandedId, order: open.map((t) => t.id) };
-  }
+function displayOrder(open, slot, expandedId) {
+  if (!expandedId) { state.frozen[slot] = null; return open; }
+  let frozen = state.frozen[slot];
+  if (!frozen || frozen.id !== expandedId) frozen = state.frozen[slot] = { id: expandedId, order: open.map((t) => t.id) };
   const byId = new Map(open.map((t) => [t.id, t]));
-  const result = state.frozen.order.filter((id) => byId.has(id)).map((id) => byId.get(id));
-  // Tasks added while editing go where sorting would put them.
-  open.forEach((t, i) => { if (!state.frozen.order.includes(t.id)) result.splice(Math.min(i, result.length), 0, t); });
-  state.frozen.order = result.map((t) => t.id);
+  const result = frozen.order.filter((id) => byId.has(id)).map((id) => byId.get(id));
+  // Things added while editing go where sorting would put them.
+  open.forEach((t, i) => { if (!frozen.order.includes(t.id)) result.splice(Math.min(i, result.length), 0, t); });
+  frozen.order = result.map((t) => t.id);
   return result;
 }
 
 // Remember where each task is on screen...
-function positions() {
+function positions(container) {
   const map = new Map();
-  document.querySelectorAll('#list .item').forEach((li) => map.set(li.dataset.id, li.getBoundingClientRect().top));
+  document.querySelectorAll(`${container} .item`).forEach((li) => map.set(li.dataset.id, li.getBoundingClientRect().top));
   return map;
 }
 
 // ...and when the order changed, slide moved tasks from their old spot to the new one.
-let lastOrder = [];
-function slideMoved(before, ordered) {
+const lastOrder = {};
+function slideMoved(before, ordered, slot, container) {
   const order = ordered.map((t) => t.id);
-  const common = order.filter((id) => lastOrder.includes(id));
-  const reordered = common.join() !== lastOrder.filter((id) => order.includes(id)).join();
-  lastOrder = order;
+  const prev = lastOrder[slot] || [];
+  const common = order.filter((id) => prev.includes(id));
+  const reordered = common.join() !== prev.filter((id) => order.includes(id)).join();
+  lastOrder[slot] = order;
   if (!reordered || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  document.querySelectorAll('#list .item').forEach((li) => {
+  document.querySelectorAll(`${container} .item`).forEach((li) => {
     if (!before.has(li.dataset.id)) return;
     const dy = before.get(li.dataset.id) - li.getBoundingClientRect().top;
     if (Math.abs(dy) < 1) return;
@@ -187,6 +213,11 @@ function activeParse() {
 }
 
 function renderComposer() {
+  // "#watch" sends it to a list: show where it's going instead of task options.
+  const routed = state.composer.parsed && state.composer.parsed.list;
+  $('#composerTools').classList.toggle('routed', !!routed);
+  renderListChip($('#listChip'), state.composer.parsed, state.composer.confirmDup, $('#composerTools .hint'));
+  if (routed) { $('#composer').classList.add('open'); return; }
   const { remindAt } = state.composer;
   const typed = state.composer.parsed && state.composer.parsed.priority; // "!1" etc.
   const priority = typed || state.composer.priority;
@@ -285,10 +316,21 @@ function openRemind(anchor, currentIso, onPick) {
 // ---------- Toast ----------
 let toastTimer = null;
 function showToast(text, undo, ms = 5000) {
+  showChoices(text, undo ? [{ label: 'Undo', id: 'toastUndo', run: undo }] : [], ms);
+}
+// A toast with buttons: [{ label, run, id? }]
+function showChoices(text, choices, ms = 8000) {
   const t = $('#toast');
   $('#toastText').textContent = text;
-  $('#toastUndo').hidden = !undo;
-  $('#toastUndo').onclick = async () => { t.hidden = true; if (undo) await act(undo); };
+  const box = $('#toastActions');
+  box.innerHTML = '';
+  for (const c of choices) {
+    const b = document.createElement('button');
+    b.textContent = c.label;
+    if (c.id) b.id = c.id;
+    b.onclick = async () => { t.hidden = true; await act(c.run); };
+    box.append(b);
+  }
   t.hidden = false;
   t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
   clearTimeout(toastTimer);
@@ -298,7 +340,7 @@ function showToast(text, undo, ms = 5000) {
 // Changes made by Claude (or anything outside this window).
 function onExternal({ message, token, highlight }) {
   setTimeout(() => flash(highlight || []), 50);
-  showToast(message, () => slate.undoExternal(token), 8000);
+  showToast(message, token ? () => slate.undoExternal(token) : null, 8000);
 }
 
 // From a reminder notification: show that task.
@@ -306,7 +348,9 @@ function focusTask(id) {
   const task = state.tasks.find((t) => t.id === id);
   if (!task) return;
   closeSheet();
-  if (task.done) { state.doneOpen = true; render(); }
+  state.view = 'todo';
+  if (task.done) state.doneOpen = true;
+  render();
   const li = document.querySelector(`.item[data-id="${id}"]`);
   if (li) { li.scrollIntoView({ block: 'center', behavior: 'smooth' }); flash([id]); }
 }
@@ -316,6 +360,13 @@ async function addFromComposer() {
   const input = $('#newTitle');
   const parsed = await slate.parse(input.value).catch(() => null);
   if (!parsed || !parsed.title) return;
+  if (parsed.list) {
+    const done = await addItemFlow({ listId: parsed.list.id, listName: parsed.list.name, title: parsed.title, duplicate: parsed.duplicate }, state.composer);
+    if (!done) return renderComposer(); // waiting for a second Enter on a duplicate
+    input.value = '';
+    state.composer = { priority: 'none', remindAt: null, parsed: null, dismissedPhrase: null };
+    return renderComposer();
+  }
   const useDate = parsed.remindAt && !state.composer.remindAt && parsed.phrase !== state.composer.dismissedPhrase;
   const title = useDate ? parsed.title : parsed.text;
   const remindAt = state.composer.remindAt || (useDate ? parsed.remindAt : null);
@@ -411,7 +462,7 @@ function wire() {
 
   composer.addEventListener('submit', (e) => { e.preventDefault(); addFromComposer(); });
   input.addEventListener('focus', () => composer.classList.add('open'));
-  input.addEventListener('input', () => { composer.classList.add('open'); renderComposer(); scheduleParse(); });
+  input.addEventListener('input', () => { composer.classList.add('open'); state.composer.confirmDup = false; renderComposer(); scheduleParse(); });
   $('#parsedDismiss').addEventListener('click', (e) => {
     e.stopPropagation();
     state.composer.dismissedPhrase = state.composer.parsed && state.composer.parsed.phrase;
@@ -466,11 +517,12 @@ function wire() {
     showToast(`Cleared ${done.length}`, () => slate.revert({ put: done }));
   });
 
-  // Clicking anywhere outside the open task closes it (and re-sorts the list).
+  // Clicking anywhere outside the open task or item closes it (and re-sorts).
   document.addEventListener('mousedown', (e) => {
-    if (!state.expandedId) return;
-    if (e.target.closest('.item.expanded, .popover, .toast, .sheet, .scrim, #list .item')) return;
+    if (!state.expandedId && !state.expandedItem) return;
+    if (e.target.closest('.item.expanded, .popover, .toast, .sheet, .scrim, #list .item, #itemList .item')) return;
     state.expandedId = null;
+    state.expandedItem = null;
     render(); // waits until the title/notes field has saved, if one was focused
   });
 
@@ -480,11 +532,16 @@ function wire() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') { e.preventDefault(); closeSheet(); input.focus(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
+      e.preventDefault();
+      closeSheet();
+      if (state.view === 'list') $('#itemTitle').focus();
+      else { if (state.view !== 'todo') showView('todo'); input.focus(); }
+    }
     if (e.key === 'Escape') {
       closePopovers();
       closeSheet();
-      if (state.expandedId && !editorFocused()) { state.expandedId = null; render(); }
+      if ((state.expandedId || state.expandedItem) && !editorFocused()) { state.expandedId = null; state.expandedItem = null; render(); }
     }
   });
 
@@ -498,8 +555,32 @@ function wire() {
   });
   $('#installClaude').addEventListener('click', onClaudeButton);
 
-  slate.onChange((tasks) => { state.tasks = tasks; render(); });
+  slate.onChange((d) => { setData(d); render(); });
+
+  // To do · Lists
+  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
+  $('#backToLists').addEventListener('click', () => showView('lists'));
+  wireLists();
   setInterval(render, 30000); // keep relative times fresh
+}
+
+// ---------- Views ----------
+// Slate opens on To do; Lists reopens the list you had open last.
+function showView(view) {
+  closePopovers();
+  state.expandedId = null;
+  state.expandedItem = null;
+  if (view === 'lists') {
+    let last = null;
+    try { last = localStorage.getItem('slate.lastList'); } catch (_) {}
+    if (state.view !== 'list' && state.view !== 'lists' && last && state.lists.some((l) => l.id === last)) return openList(last);
+    state.view = 'lists';
+    try { localStorage.removeItem('slate.lastList'); } catch (_) {}
+  } else {
+    state.view = 'todo';
+  }
+  render();
+  document.querySelector('.app').scrollTop = 0;
 }
 
 // ---------- Updates ----------

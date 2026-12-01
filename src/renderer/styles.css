@@ -50,7 +50,20 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   align-items: center;
   padding: 0 22px;
 }
-.wordmark { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--faint); }
+.tabs { display: flex; gap: 2px; margin-left: -8px; -webkit-app-region: no-drag; }
+.tabs button {
+  height: 26px; padding: 0 10px; border-radius: 8px;
+  font-size: 12.5px; font-weight: 600; color: var(--faint);
+  transition: color .15s, background .15s;
+}
+.tabs button:hover { color: var(--muted); }
+.tabs button.on { color: var(--text); background: var(--surface-2); }
+
+.back {
+  display: inline-flex; align-items: center; gap: 2px; margin-left: -4px;
+  color: var(--muted); font-size: 13px; font-weight: 500; line-height: 1.45;
+}
+.back:hover { color: var(--text); }
 
 /* ---------- Layout ---------- */
 .app {
@@ -333,7 +346,56 @@ kbd { font: 500 11px 'Inter', sans-serif; background: var(--surface-3); color: v
   animation: toast .25s var(--ease); z-index: 50;
 }
 @keyframes toast { from { opacity: 0; transform: translate(-50%, 8px); } }
+.toast-actions { display: flex; gap: 4px; flex: none; }
 .toast button { flex: none; height: 30px; padding: 0 12px; border-radius: 999px; font-weight: 600; background: rgba(0,0,0,.08); }
 .toast button:hover { background: rgba(0,0,0,.14); }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- Lists ---------- */
+.lindex { list-style: none; margin: 0; padding: 0; }
+.lrow { display: flex; align-items: center; margin: 0 -12px; border-radius: 12px; transition: background .15s; }
+.lrow:hover { background: var(--surface); }
+.lopen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 15px 4px 15px 12px; cursor: pointer; }
+.lname { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; letter-spacing: -.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lname-input {
+  flex: 1; min-width: 0; margin: -3px 0; padding: 2px 0; border: 0; outline: 0; background: none;
+  font: inherit; font-size: 16px; font-weight: 600; letter-spacing: -.015em; color: var(--text);
+  box-shadow: inset 0 -1px 0 #4a4a52; user-select: text;
+}
+.lcount { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.lmore { opacity: 0; margin-right: 6px; transition: opacity .15s, background .15s, color .15s; }
+.lrow:hover .lmore, .lmore:focus-visible { opacity: 1; }
+.lnew { display: flex; align-items: center; gap: 10px; margin: 6px -12px 0; padding: 0 12px; height: 50px; border-radius: 12px; color: var(--faint); }
+.lnew:focus-within { background: var(--surface); color: var(--muted); }
+.lnew input { flex: 1; height: 100%; border: 0; outline: 0; background: none; font-size: 15px; font-weight: 500; user-select: text; }
+.lnew input::placeholder { color: var(--faint); }
+.pop-item.danger { color: var(--high); }
+.pop-empty { padding: 9px 10px; color: var(--muted); font-size: 13px; }
+
+/* Where a typed item is going ("→ Watch"), or that it's already on a list. */
+.chip { display: inline-flex; align-items: center; height: 28px; padding: 0 11px; max-width: 70%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 999px; font-size: 12.5px; font-weight: 500; background: rgba(124,156,255,.14); color: var(--text); }
+.chip.dup { background: rgba(242,181,68,.14); color: #f5cf86; }
+.composer-tools.routed .pill, .composer-tools.routed .parsed-x { display: none; }
+
+/* Item status circle: ring (want), half fill (in progress), tick (finished), dash (didn't finish). */
+.litem { --ring: #5c5c63; }
+.litem .half, .litem .dash { fill: none; stroke: none; }
+.litem .half { transition: fill .2s; }
+.litem[data-status="progress"] { --ring: var(--text); }
+.litem[data-status="progress"] .half { fill: var(--text); }
+.litem[data-status="dropped"] .tick { display: none; }
+.litem.is-done[data-status="dropped"] .dash { stroke: var(--muted); stroke-width: 2.1; }
+.list-done .litem .ring { fill: var(--surface-3); stroke: var(--surface-3); }
+.item.completing.litem .ring { fill: var(--text); stroke: var(--text); }
+.item.completing.litem .half { fill: none; }
+
+.istatus { color: var(--text); }
+.istatus.muted { color: var(--muted); }
+.irating { color: var(--muted); }
+.irating.loved { color: #f08fae; }
+.irating.liked { color: #9fc3ff; }
+.empty-small { padding: 26px 0 10px; }
+/* Finished things are a record, not discarded: muted, not crossed out. */
+.litem.is-done .title, .litem.completing .title { background-size: 0 1.5px; }
+.list-done .litem .title { color: var(--muted); }

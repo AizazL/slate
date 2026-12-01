@@ -7,13 +7,19 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="titlebar"><span class="wordmark">Slate</span></div>
+  <div class="titlebar">
+    <nav class="tabs" aria-label="Sections">
+      <button data-view="todo" class="on">To do</button>
+      <button data-view="lists">Lists</button>
+    </nav>
+  </div>
 
   <main class="app">
     <header class="head">
       <div>
         <div class="date" id="date"></div>
-        <h1 class="count"><span id="count">0</span><span class="count-label">to do</span></h1>
+        <button class="back" id="backToLists" hidden><svg viewBox="0 0 24 24" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg>Lists</button>
+        <h1 class="count"><span id="count">0</span><span class="count-label" id="countLabel">to do</span></h1>
       </div>
       <div class="head-actions">
       <button class="update-pill" id="updatePill" hidden>
@@ -25,6 +31,7 @@
       </div>
     </header>
 
+    <section id="viewTodo">
     <form class="composer" id="composer" autocomplete="off">
       <span class="composer-plus" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 5v14M5 12h14"/></svg>
@@ -39,6 +46,7 @@
         <button type="button" class="parsed-x" id="parsedDismiss" hidden aria-label="Don't set this reminder" title="Keep it as text">
           <svg viewBox="0 0 24 24" width="12" height="12"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
+        <span class="chip" id="listChip" hidden></span>
         <span class="hint">Enter to add</span>
       </div>
     </form>
@@ -61,10 +69,43 @@
       </div>
       <ul class="list list-done" id="doneList"></ul>
     </section>
+    </section>
+
+    <section id="viewLists" hidden>
+      <ul class="lindex" id="listIndex"></ul>
+      <form class="lnew" id="newListForm" autocomplete="off">
+        <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 5v14M5 12h14"/></svg>
+        <input id="newListInput" type="text" placeholder="New list" maxlength="40" />
+      </form>
+    </section>
+
+    <section id="viewList" hidden>
+      <form class="composer" id="itemForm" autocomplete="off">
+        <span class="composer-plus" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 5v14M5 12h14"/></svg>
+        </span>
+        <input id="itemTitle" type="text" placeholder="Add" maxlength="300" />
+        <div class="composer-tools"><span class="chip" id="itemChip" hidden></span><span class="hint" id="itemHint">Enter to add</span></div>
+      </form>
+      <ul class="list" id="itemList"></ul>
+      <div class="empty empty-small" id="itemEmpty" hidden>
+        <p class="empty-sub" id="itemEmptyText">Nothing here yet.</p>
+      </div>
+      <section class="done-section" id="finishedSection" hidden>
+        <div class="done-head">
+          <button class="done-toggle" id="finishedToggle">
+            <svg class="chev" viewBox="0 0 24 24" width="14" height="14"><path d="M9 6l6 6-6 6"/></svg>
+            Finished <span id="finishedCount"></span>
+          </button>
+        </div>
+        <ul class="list list-done" id="finishedList"></ul>
+      </section>
+    </section>
   </main>
 
   <!-- Popovers -->
   <div class="popover" id="priorityPop" hidden role="menu"></div>
+  <div class="popover" id="listMenu" hidden role="menu"></div>
   <div class="popover" id="remindPop" hidden role="dialog">
     <div class="pop-options" id="remindOptions"></div>
     <form class="pop-custom" id="remindForm" autocomplete="off">
@@ -118,16 +159,18 @@
       <div><kbd>Ctrl</kbd><kbd>N</kbd> New task</div>
       <div>Type times naturally: “call mom tomorrow 6pm”</div>
       <div><kbd>!1</kbd> <kbd>!2</kbd> <kbd>!3</kbd> High / medium / low, typed in a task</div>
+      <div><kbd>#watch</kbd> Add to a list instead, e.g. “Arcane #watch”</div>
       <div><kbd>Esc</kbd> Close</div>
     </div>
   </aside>
 
   <div class="toast" id="toast" hidden>
     <span id="toastText"></span>
-    <button id="toastUndo">Undo</button>
+    <span class="toast-actions" id="toastActions"></span>
   </div>
 
   <script src="format.js"></script>
+  <script src="lists.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
