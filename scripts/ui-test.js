@@ -19,6 +19,7 @@ store.add({ title: 'Change my priority', priority: 'high' });
 store.add({ title: 'Rename me', priority: 'low' });
 store.add({ title: 'Keep my typing' });
 store.add({ title: 'Move me later' });
+store.add({ title: 'Edit in place' });
 
 // Runs inside the window. Returns a list of failures.
 const scenario = async () => {
@@ -84,6 +85,27 @@ const scenario = async () => {
   await w(500);
   check(index('Half-typed') < held, 'Esc did not re-sort the edited task');
 
+  // The open task's title is edited in place (shown once), Enter saves, and
+  // clicking outside the task closes it
+  const ip = await open('Edit in place');
+  check(ip.querySelectorAll('.ed-title').length === 1 && !ip.querySelector('.editor .ed-title'), 'open task shows its title more than once');
+  const field = ip.querySelector('.ed-title');
+  field.focus(); field.value = 'Edited in place';
+  field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await w(600);
+  check(document.querySelector('.item.expanded .ed-title') && document.querySelector('.item.expanded .ed-title').value === 'Edited in place', 'Enter did not save the title, or closed the task');
+  document.querySelector('.head').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await w(500);
+  check(!document.querySelector('.item.expanded'), 'clicking outside did not close the task');
+  check(row('Edited in place'), 'edited title not shown after closing');
+  const again = await open('Edited in place');
+  const f2 = again.querySelector('.ed-title');
+  f2.focus(); f2.value = 'Saved by clicking away';
+  document.querySelector('.head').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  f2.blur(); // a real click moves focus right after mousedown
+  await w(600);
+  check(!document.querySelector('.item.expanded') && row('Saved by clicking away'), 'clicking away mid-edit did not save and close');
+
   // Adding from the box, with a date and a priority
   const box = document.querySelector('#newTitle');
   box.focus(); box.value = 'Call mom tomorrow 6pm !1';
@@ -95,7 +117,11 @@ const scenario = async () => {
   return { fails };
 };
 
+// Since Electron 42 the binary downloads on first run rather than at npm install.
 const electron = require('electron'); // path to the Electron binary
+if (!fs.existsSync(electron)) {
+  require('child_process').execFileSync(process.execPath, [require.resolve('electron/install.js')], { stdio: 'inherit' });
+}
 const res = spawnSync(electron, [root, '--no-sandbox', '--disable-gpu'], {
   env: {
     ...process.env,
@@ -118,4 +144,4 @@ if (fails.length) {
   fails.forEach((f) => console.error(`✗ ${f}`));
   process.exit(1);
 }
-console.log('✓ UI: delete, priority, title edit + priority, typing protection, order held while editing, add with date/priority');
+console.log('✓ UI: delete, priority, title edit + priority, typing protection, order held while editing, edit in place, add with date/priority');
