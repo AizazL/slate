@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.4
+
+- **Tasks stay put while you edit them.** Changing a task's priority or reminder no longer moves it while its editor is open. When you close the editor (click the task, press Esc, or open another one), the list re-sorts and the task slides to its new place. Changes Claude makes while you're editing wait the same way.
+
 ## 1.3.3
 
 - Smoother circles. Task rings are now drawn as vector shapes, so they no longer look jagged on 100%-scaled Windows displays.
