@@ -50,6 +50,8 @@ input::placeholder { color: var(--faint); }
   border-radius: 999px; background: #232327; color: var(--text); font-weight: 500;
 }
 #whenChip { background: rgba(124, 156, 255, .15); }
+.qa-list { background: rgba(124, 156, 255, .15); max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 24px; }
+.qa-list.dup { background: rgba(242, 181, 68, .15); color: #f5cf86; }
 #whenX { border: 0; background: none; color: var(--muted); font: 15px/1 sans-serif; cursor: pointer; padding: 0 0 1px 2px; }
 #whenX:hover { color: var(--text); }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--none); }
