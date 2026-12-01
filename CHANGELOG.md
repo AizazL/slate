@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2
+
+- **Fixed:** after opening a task, clicking *Delete* or a priority looked like it did nothing until you clicked somewhere else. Both now take effect immediately.
+- Every release now runs an automated test that clicks through the real window the way a mouse does.
+
 ## 1.3.1
 
 - Clean-up release, no new features. Removes code left over from earlier ways of connecting to Claude, merges duplicated helpers, and stops a needless second redraw after every change you make.

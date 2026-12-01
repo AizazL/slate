@@ -56,9 +56,12 @@ async function act(fn) {
 }
 
 // ---------- Rendering ----------
+// True only while typing in a task's title or notes, so a redraw never wipes what
+// you're typing. Buttons in the editor (priority, Delete) take focus when clicked
+// on Windows; they must not hold up the redraw, or the click seems to do nothing.
 function editorFocused() {
   const a = document.activeElement;
-  return a && a.closest && a.closest('.editor');
+  return !!(a && a.matches && a.matches('.editor input, .editor textarea'));
 }
 
 function render() {

@@ -38,6 +38,9 @@ jobs:
       - name: Test (also packs the extension and dist-mcp for the build)
         run: npm test
 
+      - name: UI test (clicks through the real window)
+        run: npm run test:ui
+
       - name: Decide whether to release
         id: release
         shell: bash
