@@ -4,10 +4,22 @@
 'use strict';
 
 const chrono = require('chrono-node');
+const { matchList } = require('./match');
 
 const MONTH_ONLY = /^(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)$/i;
 const DEFAULT_HOUR = 9;
 const PRIORITY_TOKENS = { 1: 'high', h: 'high', high: 'high', 2: 'medium', m: 'medium', med: 'medium', medium: 'medium', 3: 'low', l: 'low', low: 'low' };
+
+// "Arcane #watch": the last #word that names a list sends the text to that list.
+function takeList(text, lists) {
+  const tags = [...text.matchAll(/(^|\s)#([\p{L}\p{N}][\p{L}\p{N}-]*)(?=\s|$)/gu)];
+  const last = tags[tags.length - 1];
+  const list = last && matchList(last[2], lists);
+  if (!list) return null;
+  const start = last.index + last[1].length;
+  const rest = (text.slice(0, start) + text.slice(start + last[2].length + 1)).replace(/\s+/g, ' ').trim();
+  return { list: { id: list.id, name: list.name }, text: rest };
+}
 
 // "!1" / "!high" anywhere in the text sets the priority and is removed from the title.
 function takePriority(text) {
@@ -19,7 +31,11 @@ function takePriority(text) {
   return { text: rest.replace(/\s+/g, ' ').trim(), priority };
 }
 
-function parseTask(text, now = new Date()) {
+// options.lists: [{ id, name }] for "#list" routing. Text sent to a list is kept as
+// typed (no priority or date reading: "The Day After Tomorrow #watch" is a title).
+function parseTask(text, now = new Date(), { lists = [] } = {}) {
+  const routed = takeList(String(text || ''), lists);
+  if (routed) return { title: routed.text, text: routed.text, priority: null, remindAt: null, phrase: null, list: routed.list };
   const { text: input, priority } = takePriority(String(text || ''));
   const results = chrono.parse(input, now, { forwardDate: true });
   // Prefer the last date mentioned ("email Sam about Friday's meeting tomorrow" -> tomorrow).
@@ -47,9 +63,9 @@ function parseTask(text, now = new Date()) {
     const title = `${before} ${after}`.replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').trim();
     if (!title) continue; // the whole thing was a date
 
-    return { title, text: input, priority, remindAt: date.toISOString(), phrase };
+    return { title, text: input, priority, remindAt: date.toISOString(), phrase, list: null };
   }
-  return { title: input, text: input, priority, remindAt: null, phrase: null };
+  return { title: input, text: input, priority, remindAt: null, phrase: null, list: null };
 }
 
 // A reminder time typed on its own (the reminder picker): "fri 3pm", "in 2 hours",
@@ -69,4 +85,4 @@ function parseWhen(text, now = new Date()) {
   return { remindAt: date.toISOString() };
 }
 
-module.exports = { parseTask, parseWhen };
+module.exports = { parseTask, parseWhen, matchList };
