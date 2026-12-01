@@ -349,10 +349,11 @@ function describeItems(c, listNames) {
   ].filter(([, list]) => list.length);
   if (groups.length !== 1) return null;
   const [verb, list] = groups[0];
-  if (list.length > 1) return `Claude ${verb} ${list.length} items`;
-  const where = listNames.get(list[0].listId);
+  const places = new Set(list.map((i) => i.listId));
+  const where = places.size === 1 ? listNames.get(list[0].listId) : null;
   const prep = verb === 'added' ? 'to' : verb === 'removed' ? 'from' : 'in';
-  return `Claude ${verb} ${quote(list[0])}${where ? ` ${prep} ${where}` : ''}`;
+  const what = list.length > 1 ? `${list.length} items` : quote(list[0]);
+  return `Claude ${verb} ${what}${where ? ` ${prep} ${where}` : ''}`;
 }
 
 function settleExternal() {
