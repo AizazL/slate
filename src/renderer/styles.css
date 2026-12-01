@@ -63,9 +63,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .app::-webkit-scrollbar { width: 8px; }
 .app::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 8px; }
 
-.head { display: flex; align-items: flex-start; justify-content: space-between; margin: 6px 0 22px; }
+.head { display: flex; align-items: flex-start; justify-content: space-between; margin: 6px 0 15px; }
 .date { color: var(--muted); font-size: 13px; font-weight: 500; }
-.count { margin: 4px 0 0; display: flex; align-items: baseline; gap: 10px; font-weight: 600; letter-spacing: -.035em; }
+.count { margin: 10px 0 0; display: flex; align-items: baseline; gap: 10px; font-weight: 600; letter-spacing: -.035em; }
 #count { font-size: 56px; line-height: 1; font-variant-numeric: tabular-nums; }
 .count-label { font-size: 22px; color: var(--muted); font-weight: 500; letter-spacing: -.02em; }
 
@@ -142,26 +142,23 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .row:hover { background: var(--surface); }
 .item.expanded .row { background: var(--surface); border-radius: 12px 12px 0 0; }
 
-.check {
-  flex: none; width: 22px; height: 22px; margin-top: 1px;
-  border-radius: 50%;
-  border: 1.75px solid var(--ring, var(--none));
-  display: grid; place-items: center;
-  color: transparent;
-  transition: background .2s, border-color .2s, color .2s, transform .15s;
-}
-.check svg { width: 13px; height: 13px; stroke-width: 2.6; stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset .25s .05s var(--ease); }
-.check:hover { color: var(--ring, var(--muted)); }
-.check:hover svg { stroke-dashoffset: 0; opacity: .5; }
+/* The ring is an SVG circle, not a CSS border: a 1.75px border can't sit on whole
+   pixels, so on 100%-scaled Windows displays it rendered jagged. */
+.check { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; transition: transform .15s; }
+.check svg { display: block; width: 22px; height: 22px; overflow: visible; }
+.check .ring { fill: transparent; stroke: var(--ring, var(--none)); stroke-width: 1.9; transition: fill .2s, stroke .2s; }
+.check .tick { stroke: transparent; stroke-width: 2.1; stroke-dasharray: 14; stroke-dashoffset: 14; transition: stroke-dashoffset .25s .05s var(--ease), stroke .2s; }
+.check:hover .tick { stroke: var(--ring, var(--muted)); stroke-dashoffset: 0; opacity: .5; }
 .check:active { transform: scale(.88); }
 .item[data-p="high"] { --ring: var(--high); }
 .item[data-p="medium"] { --ring: var(--medium); }
 .item[data-p="low"] { --ring: var(--low); }
 
-.item.is-done .check, .item.completing .check { background: var(--ring, var(--muted)); border-color: var(--ring, var(--muted)); color: var(--bg); }
-.item.is-done .check svg, .item.completing .check svg { stroke-dashoffset: 0; opacity: 1; }
-.item.is-done[data-p="none"] .check, .item.completing[data-p="none"] .check { background: var(--muted); border-color: var(--muted); }
-.list-done .item .check { background: var(--surface-3); border-color: var(--surface-3); color: var(--muted); }
+.item.is-done .ring, .item.completing .ring { fill: var(--ring, var(--muted)); stroke: var(--ring, var(--muted)); }
+.item.is-done .tick, .item.completing .tick { stroke: var(--bg); stroke-dashoffset: 0; opacity: 1; }
+.item.is-done[data-p="none"] .ring, .item.completing[data-p="none"] .ring { fill: var(--muted); stroke: var(--muted); }
+.list-done .item .ring { fill: var(--surface-3); stroke: var(--surface-3); }
+.list-done .item .tick { stroke: var(--muted); }
 
 .body { flex: 1; min-width: 0; cursor: pointer; }
 .title {
@@ -210,8 +207,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 
 /* ---------- Empty ---------- */
 .empty { text-align: center; padding: 60px 0 40px; }
-.empty-mark { width: 44px; height: 44px; border-radius: 50%; border: 1.75px solid var(--surface-3); margin: 0 auto 18px; position: relative; }
-.empty-mark::after { content: ''; position: absolute; inset: 13px 11px 15px 12px; border: solid var(--faint); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+.empty-mark { display: block; width: 44px; height: 44px; margin: 0 auto 18px; }
+.empty-mark circle { stroke: var(--surface-3); stroke-width: 1.75; }
+.empty-mark path { stroke: var(--faint); stroke-width: 2; }
 .empty-title { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
 .empty-sub { margin: 6px 0 0; color: var(--muted); }
 

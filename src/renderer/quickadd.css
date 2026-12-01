@@ -32,12 +32,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 @keyframes in { from { opacity: 0; transform: translateY(-6px) scale(.985); } }
 
 .qa-row { display: flex; align-items: center; gap: 12px; height: 52px; }
-.qa-ring {
-  flex: none; width: 20px; height: 20px; border-radius: 50%;
-  border: 1.75px solid var(--ring, var(--none));
-  transition: border-color .15s, background .2s;
-}
-.qa.added .qa-ring { background: var(--ring, var(--muted)); border-color: var(--ring, var(--muted)); }
+.qa-ring { flex: none; width: 20px; height: 20px; overflow: visible; }
+.qa-ring circle { fill: transparent; stroke: var(--ring, var(--none)); stroke-width: 2; transition: stroke .15s, fill .2s; }
+.qa.added .qa-ring circle { fill: var(--ring, var(--muted)); stroke: var(--ring, var(--muted)); }
 input {
   flex: 1; min-width: 0; height: 100%;
   background: transparent; border: 0; outline: 0; color: var(--text);
