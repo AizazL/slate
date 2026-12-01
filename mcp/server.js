@@ -11,7 +11,7 @@ const path = require('path');
 let store;
 try { store = require('./store'); } catch (_) { store = require('../shared/store'); }
 
-const SERVER_INFO = { name: 'slate', version: '1.3.2' };
+const SERVER_INFO = { name: 'slate', version: '1.3.3' };
 const PRIORITY_ENUM = store.PRIORITIES;
 
 // Lets the app show "Connected": written each time Claude starts the server.

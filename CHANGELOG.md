@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3
+
+- Smoother circles. Task rings are now drawn as vector shapes, so they no longer look jagged on 100%-scaled Windows displays.
+- Better spacing between the date, the task count and the add box.
+
 ## 1.3.2
 
 - **Fixed:** after opening a task, clicking *Delete* or a priority looked like it did nothing until you clicked somewhere else. Both now take effect immediately.

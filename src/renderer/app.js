@@ -9,7 +9,7 @@ const PRI = [
   { key: 'none', label: 'None' },
 ];
 const BELL = '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>';
-const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const CHECK = '<svg viewBox="0 0 24 24"><circle class="ring" cx="12" cy="12" r="11"/><path class="tick" d="M7.6 12.4l3 3 5.8-6.2"/></svg>';
 
 const state = {
   tasks: [],
