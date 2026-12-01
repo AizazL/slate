@@ -7,7 +7,7 @@
     "start": "electron .",
     "pack:extension": "node scripts/pack-extension.js",
     "dist": "npm run pack:extension && electron-builder --win --publish never",
-    "test": "node scripts/pack-extension.js && node --test test/store.test.js test/safety.test.js test/parse.test.js test/concurrency.test.js test/mcp.test.js test/extension.test.js",
+    "test": "node scripts/pack-extension.js && node --test test/store.test.js test/safety.test.js test/parse.test.js test/reminders.test.js test/concurrency.test.js test/mcp.test.js test/extension.test.js",
     "test:ui": "node scripts/ui-test.js"
   },
   "author": "Slate",
