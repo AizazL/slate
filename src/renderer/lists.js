@@ -272,7 +272,7 @@ function finishItem(item) {
       state.completing.delete(item.id);
       await act(() => {});
       // A quick, skippable rating.
-      showChoices(`How was “${item.title}”?`, RATING.map((r) => ({ label: r.label, run: () => slate.updateItem(item.id, { rating: r.key }) })), 9000);
+      showChoices('How was it?', RATING.map((r) => ({ label: r.label, run: () => slate.updateItem(item.id, { rating: r.key }) })), 9000, item.title);
     }, 320);
   }, 520);
 }

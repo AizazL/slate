@@ -319,9 +319,16 @@ function showToast(text, undo, ms = 5000) {
   showChoices(text, undo ? [{ label: 'Undo', id: 'toastUndo', run: undo }] : [], ms);
 }
 // A toast with buttons: [{ label, run, id? }]
-function showChoices(text, choices, ms = 8000) {
+// sub: an optional quieter second line (say, which item a question is about).
+function showChoices(text, choices, ms = 8000, sub = '') {
   const t = $('#toast');
   $('#toastText').textContent = text;
+  if (sub) {
+    const s = document.createElement('span');
+    s.className = 'toast-sub';
+    s.textContent = sub;
+    $('#toastText').append(s);
+  }
   const box = $('#toastActions');
   box.innerHTML = '';
   for (const c of choices) {
