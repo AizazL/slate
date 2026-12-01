@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.2
+
+- Notices at the bottom of the window (Undo, "How was it?") are now dark like the rest of Slate instead of a bright white bar. The rating question fits on one line, with the item's name underneath.
+
 ## 1.6.1
 
 - **See what you're in the middle of.** The Lists page shows what you're currently watching, playing or reading under each list.
