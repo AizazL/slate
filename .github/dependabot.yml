@@ -1,0 +1,22 @@
+# Opens pull requests when dependencies have updates. Each PR runs the full CI
+# (tests, UI test, Windows build check) but never publishes; merging one into main
+# ships it only when package.json's version is bumped.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # Electron and its build/update tooling move together.
+      electron:
+        patterns: ['electron', 'electron-builder', 'electron-updater']
+      everything-else:
+        patterns: ['*']
+        exclude-patterns: ['electron', 'electron-builder', 'electron-updater']
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
