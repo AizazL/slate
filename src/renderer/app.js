@@ -1,5 +1,5 @@
 'use strict';
-/* global slate, fmtWhen, shortWhen, renderListsIndex, renderListView, wireLists, openList, listsLabel, addItemFlow */
+/* global slate, fmtWhen, shortWhen, renderListsIndex, renderListView, wireLists, openList, addItemFlow, renderListChip */
 
 const $ = (s, el = document) => el.querySelector(s);
 const PRI = [

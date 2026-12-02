@@ -4,6 +4,7 @@
   "description": "A calm, dark, minimal to-do list for Windows that Claude can read and update.",
   "main": "src/main.js",
   "scripts": {
+    "lint": "eslint .",
     "start": "electron .",
     "pack:extension": "node scripts/pack-extension.js",
     "dist": "npm run pack:extension && electron-builder --win --publish never",
@@ -14,8 +15,11 @@
   "license": "MIT",
   "devDependencies": {
     "@anthropic-ai/mcpb": "^2.1.2",
+    "@eslint/js": "^9.39.5",
     "electron": "^45.5.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "eslint": "^9.39.5",
+    "globals": "^16.5.0"
   },
   "productName": "Slate",
   "build": {

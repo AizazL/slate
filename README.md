@@ -56,6 +56,7 @@ Slate's tools work in Claude Desktop chat. Claude on the web and on your phone c
 npm install
 npm start                 # run the app
 npm run pack:extension    # build dist-mcp/ (server for the app) and dist-extension/Slate.mcpb
+npm run lint              # ESLint
 npm test                  # packs the extension, then runs all tests
 npm run test:ui           # clicks through the real window (needs a display)
 npm run dist              # build the Windows installer (run on Windows)

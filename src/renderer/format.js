@@ -1,5 +1,6 @@
 'use strict';
 // Date labels shared by the main window and the quick-add box.
+/* exported fmtWhen, fmtDay, shortWhen */
 
 function dayDiff(a, b) {
   const day = (d) => new Date(d).setHours(0, 0, 0, 0);

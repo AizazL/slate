@@ -1,6 +1,7 @@
 'use strict';
 /* global slate, state, $, esc, render, act, showToast, showChoices, closePopovers, placePopover, flash, fitHeight,
    displayOrder, positions, slideMoved, editorFocused, fmtDay */
+/* exported renderListsIndex, renderListView, wireLists, openList, renderListChip, addItemFlow */
 // Lists: things to watch, play, read (and any list you make). Loaded before app.js;
 // everything here runs after app.js has set up the shared helpers.
 

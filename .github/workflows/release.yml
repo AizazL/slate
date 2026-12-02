@@ -1,6 +1,6 @@
 # CI + releases for Slate.
 #
-# - Every push and pull request (build job, read-only): install, run tests,
+# - Every push and pull request (build job, read-only): install, lint, run tests,
 #   build the Windows app and check it with scripts/check-build.js.
 # - Push to main with a version in package.json that hasn't been released yet
 #   (release job, the only one that can write): publish GitHub Release v<version>
@@ -37,6 +37,8 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      - run: npm run lint
 
       - name: Test (also packs the extension and dist-mcp for the build)
         run: npm test
