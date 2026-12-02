@@ -1,9 +1,10 @@
 # CI + releases for Slate.
 #
-# - Every push and pull request: install, run tests, build the Windows app.
-# - Push to main with a version in package.json that hasn't been released yet:
-#   after the built app passes scripts/check-build.js, publish GitHub Release
-#   v<version> (installer, latest.yml, blockmap).
+# - Every push and pull request (build job, read-only): install, lint, run tests,
+#   build the Windows app and check it with scripts/check-build.js.
+# - Push to main with a version in package.json that hasn't been released yet
+#   (release job, the only one that can write): publish GitHub Release v<version>
+#   with the build job's installer, latest.yml and blockmap.
 #   Every installed copy of Slate picks it up and updates itself.
 #
 # To ship: bump "version" in package.json and push to main. Nothing else.
@@ -16,7 +17,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: slate-${{ github.ref }}
@@ -25,15 +26,19 @@ concurrency:
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
 
       - run: npm ci
+
+      - run: npm run lint
 
       - name: Test (also packs the extension and dist-mcp for the build)
         run: npm test
@@ -41,52 +46,63 @@ jobs:
       - name: UI test (clicks through the real window)
         run: npm run test:ui
 
-      - name: Decide whether to release
-        id: release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          version=$(node -p "require('./package.json').version")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ] \
-             && ! gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-            echo "Releasing v$version"
-          else
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "Not releasing (v$version already released, or not a push to main)"
-          fi
-
       - name: Build
         run: npx electron-builder --win --publish never
 
       - name: Check the built app
         run: node scripts/check-build.js dist/win-unpacked
 
-      - name: Publish v${{ steps.release.outputs.version }}
-        if: steps.release.outputs.publish == 'true'
+      - id: version
         shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          version="${{ steps.release.outputs.version }}"
-          tag="v$version"
-          # Notes: the "## <version>" section of CHANGELOG.md, then GitHub's generated notes.
-          notes=$(awk -v v="## $version" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed -e '/./,$!d')
-          generated=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" --jq .body)
-          if [ -n "$notes" ]; then notes="$notes"$'\n\n'"$generated"; else notes="$generated"; fi
-          gh release create "$tag" \
-            "dist/Slate-Setup-$version.exe" \
-            "dist/Slate-Setup-$version.exe.blockmap" \
-            dist/latest.yml \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Slate $version" --notes "$notes"
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: Slate-windows-${{ steps.release.outputs.version }}
+          name: Slate-windows-${{ steps.version.outputs.version }}
           path: |
             dist/*.exe
             dist/*.blockmap
             dist/latest.yml
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Skip if v${{ needs.build.outputs.version }} is already released
+        id: check
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"; echo "v$VERSION is already released"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.check.outputs.publish == 'true'
+
+      - uses: actions/download-artifact@v7
+        if: steps.check.outputs.publish == 'true'
+        with:
+          name: Slate-windows-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Publish v${{ needs.build.outputs.version }}
+        if: steps.check.outputs.publish == 'true'
+        run: |
+          tag="v$VERSION"
+          # Notes: the "## <version>" section of CHANGELOG.md, then GitHub's generated notes.
+          notes=$(awk -v v="## $VERSION" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed -e '/./,$!d')
+          generated=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" --jq .body)
+          if [ -n "$notes" ]; then notes="$notes"$'\n\n'"$generated"; else notes="$generated"; fi
+          gh release create "$tag" \
+            "dist/Slate-Setup-$VERSION.exe" \
+            "dist/Slate-Setup-$VERSION.exe.blockmap" \
+            dist/latest.yml \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Slate $VERSION" --notes "$notes"

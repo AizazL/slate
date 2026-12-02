@@ -17,7 +17,8 @@ const fail = (msg) => { console.error(`✗ ${msg}`); process.exit(1); };
 const inAsar = new Set(asar.listPackage(path.join(resources, 'app.asar')).map((p) => p.replace(/\\/g, '/')));
 const required = [
   '/package.json', '/src/main.js', '/src/preload.js', '/src/dev-capture.js',
-  '/src/renderer/index.html', '/src/renderer/quickadd.html', '/src/renderer/format.js',
+  '/src/settings.js', '/src/sync.js', '/src/notifications.js', '/src/updates.js',
+  '/src/renderer/index.html', '/src/renderer/quickadd.html', '/src/renderer/format.js', '/src/renderer/settings.js',
   '/shared/store.js', '/shared/parse.js', '/shared/reminders.js', '/shared/lists.js', '/shared/match.js',
   '/node_modules/chrono-node/package.json', '/node_modules/electron-updater/package.json',
 ];
