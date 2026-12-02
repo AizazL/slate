@@ -2,6 +2,8 @@
 
 A calm, dark, minimal to-do list for Windows that Claude can read and update, plus lists of things to watch, play and read.
 
+![Slate: the To do list and a Watch list](docs/screenshot.png)
+
 - **Two tabs.** To do, and Lists. A box to add things, and that's it.
 - **Type naturally.** "Call mom tomorrow 6pm" sets the reminder for you. Add `!1`, `!2` or `!3` for priority.
 - **Add from anywhere** with Ctrl+Shift+Space.
@@ -61,6 +63,14 @@ npm test                  # packs the extension, then runs all tests
 npm run test:ui           # clicks through the real window (needs a display)
 npm run dist              # build the Windows installer (run on Windows)
 ```
+
+### How it's put together
+
+- `shared/`: the data layer, used by both the app and Claude's server. `store.js` keeps one JSON file with atomic writes, a cross-process lock, a daily backup and recovery from a damaged file. `parse.js` reads dates, `!1` priorities and `#list` from typed text. `lists.js` handles lists and items, and `reminders.js` decides which reminders to show.
+- `mcp/server.js`: the tool server Claude talks to (MCP over stdio, no dependencies). It ships inside the app, and `extension/loader.js` (the Slate.mcpb that is dragged into Claude) runs the installed copy, so the extension never needs updating.
+- `src/`: the Electron main process. `main.js` covers windows, tray, quick add and IPC; `sync.js` watches the file and works out what Claude changed; `notifications.js`, `updates.js` and `settings.js` do what their names say.
+- `src/renderer/`: plain HTML, CSS and scripts, no framework. The window is sandboxed and reaches the main process only through `preload.js`.
+- `test/`: unit tests with `node:test`; `scripts/ui-test.js` drives the real window; `scripts/check-build.js` checks the built app before every release.
 
 ### Releasing
 
