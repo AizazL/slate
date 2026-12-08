@@ -14,7 +14,7 @@
   "license": "MIT",
   "devDependencies": {
     "@anthropic-ai/mcpb": "^2.1.2",
-    "electron": "^45.5.0",
+    "electron": "^45.6.1",
     "electron-builder": "^26.18.0"
   },
   "productName": "Slate",
